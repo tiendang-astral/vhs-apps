@@ -25,3 +25,4 @@ __pycache__/
 # Repo git riêng (upstream vneb-vn) — không theo dõi trong monorepo
 Timori-Quan-tri-tai-chinh/
 Timori-ke-toan-app/
+docs/
