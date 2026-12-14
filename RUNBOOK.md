@@ -173,6 +173,53 @@ git -c safe.directory="*" -C Timori-ke-toan-app checkout -f <ketoan_code>
 
 ---
 
+## 8. CI/CD 2 app Timori (GitHub Actions)
+
+Push `main` (hoặc bấm **Actions → deploy → Run workflow**) ở repo app nào thì chỉ app đó được test rồi deploy. File: `.github/workflows/deploy.yml` trong từng repo, [scripts/ci-deploy.sh](scripts/ci-deploy.sh) trên VPS.
+
+```
+test ─fail→ Telegram ❌, dừng
+  │ pass
+rsync code → /root/apps/ci/new/<app> → ci-deploy.sh:
+  check tên volume → sao lưu DB → giữ code cũ → chép code mới → deploy → health check
+                                                        lỗi ở 3 bước cuối → rollback code
+→ Telegram ✅ / ❌ / 🚨
+```
+
+### Cài một lần
+
+1. VPS: `cd /root/apps/vhs-apps && git pull` (cần có `scripts/ci-deploy.sh`).
+2. Máy local, tạo key riêng cho CI:
+   ```sh
+   ssh-keygen -t ed25519 -f ~/.ssh/timori_ci -N "" -C timori-ci
+   ssh-copy-id -i ~/.ssh/timori_ci.pub root@<IP>
+   ssh-keyscan <IP>      # dán kết quả vào VPS_KNOWN_HOSTS
+   ```
+3. Khai ở **cả 2 repo**, Settings → Secrets and variables → Actions:
+
+| Tên | Loại | Giá trị |
+|---|---|---|
+| `VPS_HOST` | variable | IP VPS |
+| `VPS_USER` | variable | `root` |
+| `VPS_KNOWN_HOSTS` | variable | kết quả `ssh-keyscan` |
+| `VPS_SSH_KEY` | secret | nội dung file `~/.ssh/timori_ci` |
+| `TELEGRAM_BOT_TOKEN` | secret | token từ @BotFather |
+| `TELEGRAM_CHAT_ID` | variable | ID nhóm nhận tin (nhớ thêm bot vào nhóm) |
+
+### Lưu ý
+
+- Ai push được `main` của 2 repo là đưa được code lên prod với quyền root trên VPS.
+- Env vẫn gửi tay (mục 6 bước 1), sau đó bấm **Run workflow** để áp dụng.
+- Biến env mới không được kiểm tra trước: thiếu biến có giá trị mặc định thì app vẫn chạy.
+- Đổi tên project/volume/network trong compose → CI dừng, deploy tay theo mục 6.
+- Rollback tự động chỉ quay code, không khôi phục dữ liệu. Sau đó phải sửa/revert commit lỗi trên `main`.
+- App đang không chạy thì CI bỏ qua sao lưu (tin nhắn có cảnh báo) để vẫn deploy được bản sửa.
+- Cần cả 2 app cùng đổi: push kế toán trước, đợi xong rồi push QTTC.
+- Deploy tay (mục 6) phải `git pull` 2 repo trước, nếu không sẽ đè bản cũ lên bản CI vừa deploy.
+- Sập sau khi deploy xong thì CI không báo.
+
+---
+
 ## Lưu ý chung
 
 - `docker compose down -v` sẽ **xoá luôn dữ liệu** (volume). Chỉ dùng khi muốn mất hết dữ liệu.

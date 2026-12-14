@@ -1,5 +1,6 @@
 #!/bin/sh
 # Chạy hub + các app trên máy này. Tắt hết: ./scripts/down.sh
+# Chỉ deploy 1 app: ./scripts/deploy.sh <tên thư mục app> (CI dùng cách này).
 # Mỗi app dùng env/<app>/.env (vd env/hub/.env, env/Timori-Quan-tri-tai-chinh/.env).
 set -e
 cd "$(dirname "$0")/.."
@@ -9,7 +10,11 @@ export SHOW_HUB_BUTTON=true
 docker network inspect timori >/dev/null 2>&1 || docker network create timori
 
 # Kế toán trước, Quản trị tài chính sau (yêu cầu của Timori: QTTC đọc dữ liệu mới từ kế toán)
-for d in Timori-ke-toan-app Timori-Quan-tri-tai-chinh vhs-task hub; do
+APPS="Timori-ke-toan-app Timori-Quan-tri-tai-chinh vhs-task hub"
+if [ -n "$1" ] && [ "$1" != down ]; then
+  case " $APPS " in *" $1 "*) APPS=$1 ;; *) echo "Không có app $1 (chọn: $APPS)"; exit 1 ;; esac
+fi
+for d in $APPS; do
   echo "== $d"
   if [ "$1" = down ]; then
     (cd "$d" && docker compose --env-file "../env/$d/.env" down)
