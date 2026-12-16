@@ -20,8 +20,11 @@ copy() { rsync -a --checksum --delete --exclude /data/ --exclude /.env "$1/" "$2
 commit() { git -c safe.directory="*" -C "$1" log -1 --format='%h %s' 2>/dev/null || echo '?'; }
 # Tên project/volume/network khai trong compose. Đổi tên volume = app chạy với dữ liệu trống.
 names() { cat "$1"/compose.yaml "$1"/docker-compose.yml 2>/dev/null | sed -n 's/^ *name: *\([^ #]*\).*/\1/p' | sort; }
-# Bảng "Src / Commit" do scripts/deploy.sh in ra (lấy bảng cuối)
-bang() { awk '/^Src +Commit$/{n=4;t=""} n>0{t=t $0 "\n"; n--} END{printf "%s",t}' "$LOG"; }
+# Bảng "Src / Commit" do scripts/deploy.sh in ra (lấy bảng cuối), viết lại cho dễ đọc trên điện thoại: tên repo, dòng dưới là giờ + mã commit
+bang() {
+  awk '/^Src +Commit$/{n=3;t="";next} n>0{
+    t = t (t=="" ? "" : "\n") "▸ " $1 "\nUpdate: " ($3=="" ? "?" : $3 " " $4 " · " $2) "\n"; n--} END{printf "%s",t}' "$LOG"
+}
 tin() { echo '::TELEGRAM::'; printf '%s\n' "$@"; }
 
 health() {
@@ -39,7 +42,7 @@ health() {
 
 # Lỗi trước khi đụng vào code đang chạy
 dung() {
-  tin "❌ Deploy $TEN thất bại: $1 (prod giữ nguyên)" "Commit: $(commit "$NEW")" "---" "$(tail -n 20 "$LOG")"
+  tin "❌ Deploy $TEN thất bại: $1 (prod giữ nguyên)" "$(commit "$NEW")" "---" "$(tail -n 20 "$LOG")"
   exit 1
 }
 
@@ -74,8 +77,8 @@ fi
 LOI=$(tail -n 20 "$LOG")
 MOI=$(commit "$NEW")
 if run copy "$PREV" "$APP" && run ./scripts/deploy.sh "$APP" && run health; then
-  tin "❌ Deploy $TEN thất bại: $BUOC" "Commit lỗi: $MOI" "✅ Đã rollback về: $CU" "$CANHBAO" "$(bang)" "---" "$LOI"
+  tin "❌ Deploy $TEN thất bại: $BUOC" "Commit lỗi:" "$MOI" "✅ Đã rollback về:" "$CU" "$CANHBAO" "$(bang)" "---" "$LOI"
 else
-  tin "🚨 Deploy $TEN thất bại ($BUOC), rollback cũng thất bại" "App có thể đang DOWN, cần vào VPS kiểm tra" "Commit lỗi: $MOI" "Bản cũ: $CU" "---" "$LOI"
+  tin "🚨 Deploy $TEN thất bại ($BUOC), rollback cũng thất bại" "App có thể đang DOWN, cần vào VPS kiểm tra" "Commit lỗi:" "$MOI" "Bản cũ:" "$CU" "---" "$LOI"
 fi
 exit 1
