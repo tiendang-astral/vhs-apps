@@ -2,7 +2,7 @@
 
 > **Phạm vi:** app Timori-Quan-tri-tai-chinh · **Căn cứ:** menu phần mềm và phần mô tả đầu các file nghiệp vụ trong code · **Cập nhật:** 21/12/2026
 
-> **Cập nhật 21/12/2026:** đã viết bản nháp toàn bộ 25 nghiệp vụ, kèm 13 nghiệp vụ của phần mềm Kế toán, tổng cộng 38. Danh sách và việc cần quyết định xem ở [tai-lieu-nghiep-vu/README.md](tai-lieu-nghiep-vu/README.md). Phần dưới đây giữ nguyên như kế hoạch ban đầu.
+> **Cập nhật 21/12/2026:** đã viết bản nháp toàn bộ 25 nghiệp vụ, kèm 13 nghiệp vụ của phần mềm Kế toán, tổng cộng 38. Danh sách và việc cần quyết định xem ở [README.md](README.md). Phần dưới đây giữ nguyên như kế hoạch ban đầu.
 
 ## 1. Tổng quan
 

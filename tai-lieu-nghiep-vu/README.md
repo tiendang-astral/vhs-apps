@@ -1,6 +1,6 @@
 # Tài liệu nghiệp vụ TIMORI ONE
 
-> **Phạm vi:** TIMORI ONE (Quản trị tài chính) và TIMORI ONE · Kế toán · **Mẫu:** [NGHIEP-VU-TEMPLATE.md](../NGHIEP-VU-TEMPLATE.md) · **Cập nhật:** 21/12/2026
+> **Phạm vi:** TIMORI ONE (Quản trị tài chính) và TIMORI ONE · Kế toán · **Mẫu:** [NGHIEP-VU-TEMPLATE.md](NGHIEP-VU-TEMPLATE.md) · **Cập nhật:** 21/12/2026
 
 Bộ tài liệu có **38 nghiệp vụ**, chia thành 9 nhóm: 25 nghiệp vụ của TIMORI ONE và 13 nghiệp vụ của phần mềm Kế toán. Mỗi tài liệu viết theo cùng một mẫu và được đối chiếu với phần mềm đang chạy.
 
