@@ -4,6 +4,7 @@
 |---|---|---|---|
 | `hub/` | Trang tổng | 10079 | 10079 |
 | `Timori-Quan-tri-tai-chinh/` | FINANCE (Quản trị tài chính) | 10080 | 10082 |
+| `Timori-Quan-tri-tai-chinh/` (bản test, mục 9) | FINANCE bản test | 11080 | — |
 | `Timori-ke-toan-app/` | Kế toán | 10085 | 10086 |
 | `vhs-task/` | Daily Work tasks (erp.erpunicore.vn) | 10083 | 10083 |
 
@@ -217,6 +218,60 @@ rsync code → /root/apps/ci/new/<app> → ci-deploy.sh:
 - Cần cả 2 app cùng đổi: push kế toán trước, đợi xong rồi push QTTC.
 - Deploy tay (mục 6) phải `git pull` 2 repo trước, nếu không sẽ đè bản cũ lên bản CI vừa deploy.
 - Sập sau khi deploy xong thì CI không báo.
+
+---
+
+## 9. Bản test QTTC (nhánh `test`)
+
+Tính năng mới lên bản test trước, Chủ tịch duyệt rồi mới gộp vào `main`. Chi tiết: [HUONG-DAN-IT.md mục 11](Timori-Quan-tri-tai-chinh/trien-khai/HUONG-DAN-IT.md).
+
+```
+push test → test (như prod) → rsync code → /root/apps/test/Timori-Quan-tri-tai-chinh → scripts/deploy-test.sh → Telegram [BẢN TEST] ✅ / ❌
+```
+
+| | Prod | Test |
+|---|---|---|
+| Code | `/root/apps/vhs-apps/Timori-Quan-tri-tai-chinh` | `/root/apps/test/Timori-Quan-tri-tai-chinh` |
+| Env | `/root/apps/vhs-apps/env/Timori-Quan-tri-tai-chinh/.env` | `/root/apps/test/env/Timori-Quan-tri-tai-chinh/.env.test` (script tự sinh) |
+| Stack | `timori_qttc` | `timori_qttc_test` (không vào mạng `timori`) |
+| Cổng | 10080 | `127.0.0.1:11080` |
+| Domain | (domain prod) | `finance-test.erpunicore.vn` (Nginx → 127.0.0.1:11080, = `APP_URL` trong `.env.test`) |
+
+- Dùng chung secrets/variables của mục 8, không cần thêm biến.
+- Dữ liệu: `…/scripts/deploy-test.sh lam-moi` (chép DB prod → ẩn danh → mới mở). Chưa chạy thì chưa ai đăng nhập được.
+- Không sao lưu, không rollback: bản test dựng lại được từ prod; prod không bị đụng tới.
+- Không sync env bản test từ máy local (mục 6 bước 1 chỉ gửi `vhs-apps/env/`).
+
+---
+
+## 10. Deploy tay bản test lên VPS
+
+Bình thường push nhánh `test` là đủ (mục 9). Chỉ deploy tay khi CI lỗi hoặc cần thử code chưa push. Chạy ở gốc repo trên máy local.
+
+```sh
+VPS=root@103.176.179.125; T=/root/apps/test; A=Timori-Quan-tri-tai-chinh
+
+# 1. Lấy code nhánh test
+git -C $A switch test && git -C $A pull
+
+# 2. Gửi code (KHÔNG gửi env: env bản test do VPS tự sinh ở $T/env/$A/.env.test)
+ssh $VPS "mkdir -p $T/$A"
+rsync -az --delete --exclude data/ --exclude __pycache__/ --exclude /.env --exclude test.log $A/ $VPS:$T/$A/
+
+# 3. Deploy (lần đầu tự sinh khóa riêng; dữ liệu cũ của bản test giữ nguyên)
+ssh $VPS "$T/$A/scripts/deploy-test.sh"
+
+# 4. Lần đầu, hoặc khi cần dữ liệu mới: chép DB prod → ẩn danh → mới mở
+ssh $VPS "$T/$A/scripts/deploy-test.sh lam-moi"
+
+# 5. Kiểm tra → {"status":"ok"} và "Dữ liệu ẩn danh lúc: …"
+ssh $VPS "curl -s localhost:11080/api/health; echo; $T/$A/scripts/deploy-test.sh trang-thai"
+```
+
+- Không cần sao lưu trước như mục 6: bản test không đụng tới prod, `lam-moi` chỉ **đọc** DB prod.
+- Bản lỗi → quay về bản cũ: `git -C $A switch --detach <commit cũ>` rồi chạy lại bước 2–3.
+- Gỡ bản test: `ssh -t $VPS "$T/$A/scripts/deploy-test.sh xoa"` (gõ `XOA BAN TEST`; xóa cả dữ liệu bản test, prod giữ nguyên).
+- Push nhánh `test` sau đó sẽ đè bản deploy tay bằng code trên GitHub.
 
 ---
 
