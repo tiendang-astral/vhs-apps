@@ -1,12 +1,8 @@
 # Thấu chi & xóa quỹ âm `QUYAM`
 
-> **Loại tài liệu:** Mô tả chức năng đang chạy · **Căn cứ:** Quy định Chủ tịch ngày 20/11/2026; mã nguồn `Timori-Quan-tri-tai-chinh/app/services/cashguard.py` · **Cập nhật:** 21/12/2026
->
-> **Ký hiệu sơ đồ:** `["…"]` một bước công việc · `{"…"}` bước duyệt · khung = các bước thực hiện ở chức năng khác.
+> **Căn cứ:** Quy định Chủ tịch ngày 20/11/2026; mã nguồn `Timori-Quan-tri-tai-chinh/app/services/cashguard.py` · **Cập nhật:** 22/12/2026
 
-**Mô tả:** Phần mềm không cho ghi sổ một chứng từ nếu việc đó làm tài khoản ngân hàng hoặc quỹ tiền mặt bị âm. Khi buộc phải chi ngay dù chưa đủ tiền, Ngân quỹ hoặc kế toán đề nghị thấu chi (số thiếu, lý do, hạn hoàn trả) để CFO hoặc Chủ tịch duyệt; có thấu chi được duyệt thì chứng từ được chi và ghi sổ. Khi tiền đã về bù, KTTH lập lệnh xóa quỹ âm, qua CFO, KSNB và Chủ tịch duyệt để đóng khoản thấu chi. Lãnh đạo theo dõi các khoản thấu chi còn hiệu lực và quá hạn trên dashboard.
-
-**Yêu cầu kỹ thuật:** Kiểm soát này bật mặc định và có thể tắt bằng cấu hình của máy chủ. Số dư được tính từ số dư khai báo đầu kỳ của tài khoản cộng các chứng từ đã ghi sổ. Chưa có số liệu về khối lượng đề nghị thấu chi.
+**Mô tả:** Phần mềm không cho ghi sổ một chứng từ nếu việc đó làm tài khoản ngân hàng hoặc quỹ tiền mặt bị âm. Khi buộc phải chi ngay dù chưa đủ tiền, Ngân quỹ hoặc kế toán đề nghị thấu chi (số thiếu, lý do, hạn hoàn trả) để CFO (giám đốc tài chính) hoặc Chủ tịch duyệt; có thấu chi được duyệt thì chứng từ được chi và ghi sổ. Khi tiền đã về bù, KTTH (kế toán phụ trách công ty) lập lệnh xóa quỹ âm, qua CFO, KSNB (kiểm soát nội bộ) và Chủ tịch duyệt để đóng khoản thấu chi. Lãnh đạo theo dõi các khoản thấu chi còn hiệu lực và quá hạn trên dashboard.
 
 ---
 
@@ -30,17 +26,6 @@ flowchart TD
     G -- "Chủ tịch duyệt" --> H(["Kết thúc"])
 ```
 
-Khi một chứng từ đang chờ duyệt mà tài khoản chi không đủ tiền, màn hình chứng từ hiện số thiếu. Ngân quỹ, KTTH hoặc Kế toán trưởng nhóm lập đề nghị thấu chi, ghi lý do phải chi ngay, nguồn tiền hoàn trả và hạn hoàn trả. CFO hoặc Chủ tịch duyệt (có thể điều chỉnh hạn) hoặc không duyệt. Khi thấu chi được duyệt, chứng từ đi tiếp và Ngân quỹ chi được dù tài khoản sẽ âm. Sau khi tiền về và khoản thu được ghi sổ, số dư tài khoản trở lại không âm; lúc này KTTH lập lệnh xóa quỹ âm, ghi rõ khoản tiền đã về. Lệnh xóa lần lượt qua CFO, KSNB và Chủ tịch; bất kỳ bước nào cũng có thể trả lại để KTTH lập lại.
-
-**Tuyến duyệt**
-
-Hai việc có hai tuyến khác nhau:
-
-| Việc | Các bước duyệt | Mã |
-|---|---|---|
-| Đề nghị thấu chi | CFO hoặc Chủ tịch (một người duyệt là xong) | `decide()` |
-| Lệnh xóa quỹ âm | CFO → KSNB → Chủ tịch | `cfo → ksnb → chair` |
-
 ## 2. Sơ đồ trạng thái
 
 ```mermaid
@@ -52,7 +37,7 @@ stateDiagram-v2
     state "Đã xóa quỹ âm" as cleared
     state "Đã hủy" as cancelled
     [*] --> pending: Đề nghị
-    pending --> approved: CFO / Chủ tịch duyệt
+    pending --> approved: Duyệt
     pending --> rejected: Không duyệt
     pending --> cancelled: Lập đề nghị mới
     approved --> clearing: KTTH lập lệnh xóa
@@ -62,16 +47,19 @@ stateDiagram-v2
     cleared --> [*]
 ```
 
-Trong trạng thái Đang duyệt lệnh xóa quỹ âm, lệnh lần lượt chờ CFO, KSNB rồi Chủ tịch; bước đang chờ hiện kèm trên danh sách.
+**Ghi chú**
 
-| Trạng thái | Ý nghĩa | Mã |
-|---|---|---|
-| Chờ duyệt thấu chi | Đã đề nghị, chờ CFO hoặc Chủ tịch | `pending` |
-| Đã duyệt thấu chi | Được chi dù thiếu tiền; quỹ âm chưa được xóa | `approved` |
-| Không duyệt | CFO hoặc Chủ tịch không đồng ý; chứng từ vẫn bị chặn ghi sổ | `rejected` |
-| Đang duyệt lệnh xóa quỹ âm | KTTH đã lập lệnh xóa, đang chờ CFO / KSNB / Chủ tịch | `clearing` |
-| Đã xóa quỹ âm | Khoản thấu chi đã được bù và đóng | `cleared` |
-| Đã hủy | Đề nghị đang chờ bị thay bằng đề nghị mới cho cùng chứng từ, cùng tài khoản | `cancelled` |
+- Đang duyệt lệnh xóa quỹ âm: lệnh lần lượt chờ CFO, KSNB rồi Chủ tịch; bước đang chờ hiện kèm trên danh sách.
+- Bất kỳ bước nào của lệnh xóa trả lại thì khoản thấu chi về Đã duyệt thấu chi để KTTH lập lại.
+
+| Trạng thái | Ý nghĩa | Mã | Mã thao tác dẫn tới |
+|---|---|---|---|
+| Chờ duyệt thấu chi | Đã đề nghị, chờ CFO hoặc Chủ tịch | `pending` | `request()` |
+| Đã duyệt thấu chi | Được chi dù thiếu tiền; quỹ âm chưa được xóa | `approved` | `decide()` duyệt · `clear_decide()` trả lại |
+| Không duyệt | CFO hoặc Chủ tịch không đồng ý; chứng từ vẫn bị chặn ghi sổ | `rejected` | `decide()` không duyệt |
+| Đang duyệt lệnh xóa quỹ âm | KTTH đã lập lệnh xóa, đang chờ CFO / KSNB / Chủ tịch | `clearing` | `clear_request()` · `clear_decide()` duyệt bước CFO, KSNB |
+| Đã xóa quỹ âm | Khoản thấu chi đã được bù và đóng | `cleared` | `clear_decide()` duyệt bước Chủ tịch |
+| Đã hủy | Đề nghị đang chờ bị thay bằng đề nghị mới cho cùng chứng từ, cùng tài khoản | `cancelled` | `request()` lần sau |
 
 ## 3. Input & Output
 
@@ -99,35 +87,24 @@ Trong trạng thái Đang duyệt lệnh xóa quỹ âm, lệnh lần lượt ch
 
 ## 4. Quy tắc & Edge case
 
-*R là quy tắc luôn phải đúng. E là tình huống đặc biệt và cách phần mềm xử lý. Dấu ⚠ đánh dấu chỗ phần mềm hiện chưa làm đúng. Khi góp ý, vui lòng ghi kèm mã (ví dụ "sửa R5").*
-
 **Quy tắc**
 
-- **R1** Phần mềm chặn ghi sổ nếu chứng từ làm tài khoản bị âm vào cuối ngày chứng từ hoặc cuối bất kỳ ngày nào sau đó có phát sinh.
-- **R2** Chứng từ chỉ được ghi sổ khi thiếu tiền nếu có thấu chi đã duyệt cho đúng chứng từ và tài khoản đó, với số tiền không nhỏ hơn số thiếu tại lúc ghi sổ.
-- **R3** Chỉ đề nghị thấu chi cho chứng từ đang chờ duyệt hoặc chờ chi, và chỉ khi thực sự thiếu tiền.
-- **R4** Chỉ Ngân quỹ, KTTH và Kế toán trưởng nhóm được đề nghị thấu chi; KTTH và Kế toán trưởng nhóm chỉ với công ty mình phụ trách.
-- **R5** Chỉ CFO hoặc Chủ tịch được duyệt thấu chi, và người đề nghị không được tự duyệt.
-- **R6** Không duyệt thấu chi, trả lại lệnh xóa quỹ âm đều phải ghi lý do.
-- **R7** Lập đề nghị mới cho cùng chứng từ, cùng tài khoản thì đề nghị đang chờ trước đó bị hủy.
-- **R8** Chỉ KTTH phụ trách công ty được lập lệnh xóa quỹ âm, và chỉ khi thấu chi đã duyệt, chứng từ đã ghi sổ và số dư hiện tại của tài khoản không âm.
-- **R9** Lệnh xóa quỹ âm phải qua đủ ba bước CFO, KSNB, Chủ tịch theo thứ tự; mỗi bước chỉ người đúng vai trò được xử lý.
-- **R10** Lệnh xóa bị trả lại thì khoản thấu chi trở về Đã duyệt thấu chi để KTTH lập lại.
-- **R11** Mọi thao tác thấu chi và xóa quỹ âm được ghi vào lịch sử của chứng từ gốc.
+- **R1** Không ghi sổ được chứng từ làm tài khoản bị âm vào cuối ngày chứng từ hoặc cuối bất kỳ ngày nào sau đó có phát sinh.
+  - Số dư tính từ số dư đầu kỳ khai báo của tài khoản cộng các chứng từ đã ghi sổ.
+  - Số dư thấp nhất là số dư nhỏ nhất từ cuối ngày chứng từ trở đi; số thiếu là phần tiền còn thiếu nếu ghi sổ chứng từ.
+  - Chứng từ ghi lùi ngày, ngày đó vẫn đủ tiền nhưng làm âm một ngày sau, cũng bị chặn.
+  - Kiểm soát này luôn bật, trừ khi bộ phận kỹ thuật tắt cho toàn hệ thống.
+- **R2** Chứng từ thiếu tiền chỉ được ghi sổ khi có thấu chi đã duyệt cho đúng chứng từ và tài khoản đó, số tiền không nhỏ hơn số thiếu lúc ghi sổ. Nếu số thiếu tăng thêm (do chứng từ khác ghi sổ trước) thì phải đề nghị thấu chi mới cho đủ.
+- **R3** Một người duyệt (CFO hoặc Chủ tịch) là xong. Người đề nghị không tự duyệt thấu chi của mình.
+- **R4** Chỉ lập lệnh xóa quỹ âm khi thấu chi đã duyệt, chứng từ đã ghi sổ và số dư hiện tại của tài khoản không âm. Tài khoản còn âm thì phần mềm chặn và báo số còn âm.
 
 **Edge case**
 
-- **E1** Chứng từ ghi lùi ngày, số dư ngày đó vẫn đủ nhưng làm âm một ngày sau → phần mềm chặn (R1).
-- **E2** Đề nghị thấu chi khi số dư đủ chi → phần mềm chặn, báo "không cần thấu chi" (R3).
-- **E3** Chuyển tiền giữa hai tài khoản → chỉ tài khoản bị trừ tiền được xét thiếu.
-- **E4** Thấu chi đã duyệt nhưng trước khi Ngân quỹ chi có chứng từ khác ghi sổ làm số thiếu tăng → phần mềm chặn ghi sổ; cần lập đề nghị thấu chi mới cho đủ số thiếu (R2).
-- **E5** Lý do dưới 10 ký tự, hoặc hạn hoàn trả trước ngày chứng từ → phần mềm chặn.
-- **E6** Chứng từ bị trả lại hoặc mở lại trong khi đề nghị thấu chi còn chờ → đề nghị phải không duyệt được nữa. ⚠ Hiện phần mềm không kiểm tra trạng thái chứng từ khi duyệt thấu chi, nên CFO hoặc Chủ tịch vẫn duyệt được.
-- **E7** Chứng từ bị hủy sau khi thấu chi đã duyệt → khoản thấu chi phải được đóng. ⚠ Hiện khoản thấu chi vẫn ở Đã duyệt thấu chi; không lập được lệnh xóa vì chứng từ không còn ghi sổ, không có cách đóng, và dashboard vẫn hiện cảnh báo thấu chi cho tài khoản.
-- **E8** KTTH lập lệnh xóa khi tài khoản vẫn còn âm → phần mềm chặn và báo số còn âm (R8).
-- **E9** Tài khoản lại bị âm trong lúc lệnh xóa đang chờ duyệt → Chủ tịch không được duyệt xóa. ⚠ Hiện phần mềm chỉ kiểm tra số dư lúc KTTH lập lệnh, không kiểm tra lại khi các bước duyệt.
-- **E10** Quá hạn hoàn trả mà tài khoản vẫn âm → dashboard và danh sách báo quá hạn.
-- **E11** Hai người cùng duyệt một đề nghị hoặc một bước lệnh xóa một lúc → chỉ lần bấm đầu có hiệu lực. ⚠ Hiện phần mềm không khóa bản ghi khi duyệt, nên cả hai lần đều được ghi vào lịch sử và người duyệt sau ghi đè thông tin người duyệt trước.
+- **E1** Chuyển tiền giữa hai tài khoản → chỉ tài khoản bị trừ tiền được xét thiếu.
+- **E2** Chứng từ bị trả lại hoặc mở lại trong khi đề nghị thấu chi còn chờ → đề nghị phải không duyệt được nữa. ⚠ Hiện CFO hoặc Chủ tịch vẫn duyệt được.
+- **E3** Chứng từ bị hủy sau khi thấu chi đã duyệt → khoản thấu chi phải được đóng. ⚠ Hiện khoản thấu chi vẫn ở Đã duyệt thấu chi, không lập được lệnh xóa, không có cách đóng, dashboard vẫn cảnh báo.
+- **E4** Tài khoản lại bị âm trong lúc lệnh xóa đang chờ duyệt → Chủ tịch không được duyệt xóa. ⚠ Hiện chỉ xét số dư lúc KTTH lập lệnh, các bước duyệt sau không xét lại.
+- **E5** Hai người cùng duyệt một đề nghị hoặc một bước lệnh xóa một lúc → chỉ lần bấm đầu có hiệu lực. ⚠ Hiện cả hai lần đều được ghi nhận, người sau ghi đè người duyệt trước.
 
 ## 5. Phân quyền
 
@@ -142,24 +119,32 @@ Trong trạng thái Đang duyệt lệnh xóa quỹ âm, lệnh lần lượt ch
 | Giám đốc nhóm | Xem khoản thấu chi của công ty mình | `director` |
 | Vai trò khác | Không xem được | – |
 
-## 6. Thuật ngữ
+## 6. Trang chức năng
 
-| Thuật ngữ | Nghĩa | Mã |
-|---|---|---|
-| Chặn | Phần mềm không cho thực hiện tiếp và hiện rõ lý do | API trả lỗi 4xx kèm lý do; không chỉ ẩn nút |
-| Quỹ âm | Tài khoản ngân hàng hoặc quỹ tiền mặt có số dư trên sổ nhỏ hơn 0 | `balance_now()` |
-| Số dư thấp nhất | Số dư nhỏ nhất của tài khoản tính từ cuối ngày chứng từ trở đi, dùng để xét thiếu tiền | `floor_balance()` |
-| Số thiếu | Phần tiền còn thiếu nếu ghi sổ chứng từ | `short` |
-| Thấu chi | Cho phép chi vượt số dư trong một thời hạn, có người duyệt | `overdrafts` |
-| Xóa quỹ âm | Xác nhận tiền đã về bù cho khoản thấu chi và đóng khoản đó | `clear_request()` · `clear_decide()` |
-| KTTH | Kế toán phụ trách công ty | `chief_accountant` |
-| CFO | Giám đốc tài chính | `cfo` |
-| KSNB | Kiểm soát nội bộ | `auditor` |
-
-## 7. Chức năng liên quan
-
-| Chức năng | Liên quan thế nào |
+| Trang | Chức năng |
 |---|---|
-| Chứng từ thu chi | Gọi kiểm tra số dư ngay trước khi ghi sổ và chặn nếu thiếu tiền; hiện số thiếu trên chứng từ đang chờ để người duyệt đề nghị thấu chi. Khoản thu ghi sổ làm số dư trở lại không âm |
-| Dashboard | Hiện cảnh báo thấu chi còn hiệu lực, quá hạn, hoặc đã có tiền về chờ xóa quỹ âm |
-| Việc chờ tôi duyệt | Hiện đề nghị thấu chi và lệnh xóa quỹ âm đến lượt người dùng |
+| **Nghiệp vụ** | |
+| └ Thấu chi & xóa quỹ âm | Xem, duyệt, không duyệt thấu chi; lập lệnh xóa quỹ âm; duyệt, trả lại lệnh xóa |
+
+## 7. Tài khoản kiểm thử
+
+Mỗi người tham gia luồng cần một tài khoản có vai trò dưới đây. Tài khoản test và mật khẩu chung: [TAI-KHOAN-TEST.md](../TAI-KHOAN-TEST.md).
+
+| Người trong luồng | Vai trò cần có | Điều kiện thêm | Tài khoản test |
+|---|---|---|---|
+| Người lập chứng từ chi (để tạo tình huống thiếu tiền) | Kế toán viên | Được giao công ty VHS; có quyền lập Thu Chi & Vay nợ | test.ketoan |
+| Người đề nghị thấu chi | Ngân quỹ – Thanh toán | Mọi công ty | test.nganquy |
+| Người đề nghị thấu chi (công ty mình) | KTTH – Phụ trách kế toán, Kế toán trưởng nhóm | Được giao công ty VHS | test.ktth, test.kttruong |
+| Người duyệt thấu chi | Giám đốc tài chính (CFO) hoặc Chủ tịch | Không phải người đề nghị | test.cfo, test.chutich |
+| Người lập lệnh xóa quỹ âm | KTTH – Phụ trách kế toán | Được giao công ty VHS | test.ktth |
+| Duyệt lệnh xóa: bước CFO, KSNB, Chủ tịch | Giám đốc tài chính (CFO), Kiểm soát nội bộ, Chủ tịch | Đúng thứ tự | test.cfo, test.ksnb, test.chutich |
+| Người chỉ xem | Giám đốc khối | Được giao công ty VHS | test.giamdoc |
+| Người không được xem | Kế toán ngân sách | – | test.ktngansach |
+
+**Kịch bản thử nhanh:**
+
+1. **Chuẩn bị:** tài khoản VP-VHS-358 của VHS hiện còn khoảng 1,7 triệu đồng (xem lại số dư ở Tổng quan › Dashboard trước khi thử). Chuẩn bị một tệp PDF bất kỳ. test.ketoan lập ở Thu Chi & Vay nợ chứng từ "Nộp thuế, phí, lệ phí" 5.000.000 đồng từ VP-VHS-358, ghi Người đề nghị, đính kèm tệp → Gửi duyệt; test.ktth, test.kttruong, test.cfo, test.giamdoc lần lượt duyệt.
+2. test.nganquy mở chứng từ ở Chờ Ngân quỹ chi → thấy báo thiếu tiền; thử xác nhận chi → bị chặn. Bấm "Đề nghị thấu chi", ghi lý do (ít nhất 10 ký tự) và hạn hoàn trả. Mong đợi: đề nghị Chờ duyệt thấu chi, hiện ở Việc chờ tôi duyệt của test.cfo và test.chutich.
+3. test.cfo vào Nghiệp vụ › Thấu chi & xóa quỹ âm → Duyệt. test.nganquy xác nhận chi, ghi số UNC. Mong đợi: chứng từ Đã ghi sổ, tài khoản âm; Dashboard của test.cfo hiện "Thấu chi đã duyệt" kèm hạn.
+4. Tiền về: test.ketoan lập chứng từ "Thu khác" 5.000.000 đồng vào VP-VHS-358 → Gửi duyệt; test.ktth, test.kttruong, test.cfo, test.giamdoc duyệt. Mong đợi: Đã ghi sổ, số dư tài khoản không còn âm; Việc chờ tôi duyệt của test.ktth hiện việc "Lập lệnh xóa quỹ âm".
+5. test.ktth vào Thấu chi & xóa quỹ âm → Lập lệnh xóa quỹ âm, ghi khoản tiền đã về. test.cfo, test.ksnb, test.chutich lần lượt duyệt (thử test.ksnb trả lại không lý do → bị chặn). Mong đợi: Đã xóa quỹ âm.

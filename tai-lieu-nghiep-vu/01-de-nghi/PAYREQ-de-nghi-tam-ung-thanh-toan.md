@@ -1,12 +1,8 @@
 # Đề nghị tạm ứng / thanh toán `PAYREQ`
 
-> **Loại tài liệu:** Mô tả chức năng đang chạy · **Căn cứ:** Quy định Chủ tịch ngày 15/11/2026; mã nguồn `Timori-Quan-tri-tai-chinh/app/services/payreq.py` · **Cập nhật:** 21/12/2026
->
-> **Ký hiệu sơ đồ:** `["…"]` một bước công việc · `{"…"}` bước duyệt · khung = các bước thực hiện ở chức năng khác.
+> **Căn cứ:** Quy định Chủ tịch ngày 15/11/2026; mã nguồn `Timori-Quan-tri-tai-chinh/app/services/payreq.py` · **Cập nhật:** 22/12/2026
 
 **Mô tả:** Nhân viên lập đề nghị tạm ứng, tạm ứng lương, thanh toán hoặc quyết toán tạm ứng ngay trên phần mềm, thay cho giấy in xin chữ ký tay. Đề nghị được gửi qua các cấp duyệt theo người lập; khi duyệt xong, phần mềm tự lập phiếu chi để kế toán duyệt chi và Ngân quỹ chi tiền.
-
-**Yêu cầu kỹ thuật:** Mỗi tệp đính kèm không quá 10 MB. Mẫu in theo chế độ kế toán mà từng công ty áp dụng (TT99/2025 hoặc TT133/2016). Chưa có số liệu về khối lượng đề nghị.
 
 ---
 
@@ -15,8 +11,9 @@
 ```mermaid
 flowchart TD
     A["Nhân viên lập, gửi"] --> B{"Duyệt theo tuyến"}
+    A -. "Hủy" .-> X(["Đã hủy"])
     B -- "Trả lại" --> A
-    B -- "Duyệt xong" --> D
+    B -- "Duyệt" --> D
     subgraph CT["Thu Chi / Quỹ TM / Thanh toán đối tác"]
         D{"Kế toán duyệt chi"} -- "Đồng ý" --> E["Ngân quỹ chi"]
     end
@@ -24,21 +21,14 @@ flowchart TD
     E --> F(["Kết thúc"])
 ```
 
-Nhân viên lập đề nghị và gửi đi duyệt. Đề nghị lần lượt qua các cấp duyệt trong tuyến của người lập (bảng dưới). Khi cấp cuối cùng duyệt, phần mềm tự lập chứng từ chi và chuyển sang kế toán. Kế toán kiểm tra rồi duyệt chi, sau đó Ngân quỹ chuyển khoản hoặc chi tiền mặt. Ở bất kỳ bước duyệt nào, người duyệt hoặc kế toán đều có thể trả lại để người lập sửa và gửi lại.
+**Các trường hợp**
 
-**Tuyến duyệt**
-
-Tuyến duyệt phụ thuộc vào vị trí của người lập:
-
-| Người lập | Các bước duyệt | Mã |
+| Trường hợp | Các bước duyệt | Mã |
 |---|---|---|
-| Nhân viên có cấp trên là Trưởng bộ phận | Trưởng bộ phận → Giám đốc khối | `head → dir` |
-| Người có cấp trên là Giám đốc khối hoặc Chủ tịch, hoặc chưa được khai báo cấp trên | Giám đốc khối | `dir` |
-| Giám đốc khối | Chủ tịch | `chair` |
-| Chủ tịch | Không cần duyệt; gửi là duyệt xong | – |
-
-- Nếu công ty chưa có Giám đốc khối, Chủ tịch sẽ duyệt thay ở bước Giám đốc khối.
-- Trưởng bộ phận là cấp trên trực tiếp của người lập, được xác định tại thời điểm gửi.
+| Người lập có cấp trên là Trưởng bộ phận | Trưởng bộ phận → Giám đốc khối | `head → dir` |
+| Người lập có cấp trên là Giám đốc khối hoặc Chủ tịch, hoặc chưa được khai báo cấp trên | Giám đốc khối | `dir` |
+| Người lập là Giám đốc khối | Chủ tịch | `chair` |
+| Người lập là Chủ tịch | Không cần duyệt; gửi là duyệt xong | – |
 
 ## 2. Sơ đồ trạng thái
 
@@ -65,18 +55,23 @@ stateDiagram-v2
     cancelled --> [*]
 ```
 
-Sơ đồ thể hiện tuyến dài nhất (Trưởng bộ phận → Giám đốc khối). Với các tuyến khác, đề nghị chuyển thẳng tới bước đầu tiên của tuyến đó; đề nghị do Chủ tịch lập được duyệt ngay khi gửi. Ở mọi bước đang chờ duyệt, người duyệt có thể trả lại và người lập có thể hủy đề nghị.
+**Ghi chú**
 
-| Trạng thái | Ý nghĩa | Mã |
-|---|---|---|
-| Nháp | Người lập đang soạn, chưa gửi đi | `draft` |
-| Chờ Trưởng bộ phận | Đang chờ cấp trên trực tiếp xác nhận | `head` |
-| Chờ Giám đốc khối | Đang chờ Giám đốc khối của công ty duyệt | `dir` |
-| Chờ Chủ tịch | Đang chờ Chủ tịch duyệt | `chair` |
-| Đã duyệt | Đã duyệt xong và phần mềm đã lập chứng từ chi. Từ đây, việc chi tiền được theo dõi trên chứng từ chi | `approved` |
-| Chưa lập được chứng từ | Đã duyệt xong nhưng phần mềm chưa lập được chứng từ chi (ví dụ công ty chưa có tài khoản chi); đang chờ kế toán lập lại | `error` |
-| Bị trả lại | Người duyệt hoặc kế toán đã trả lại; người lập cần sửa rồi gửi lại | `returned` |
-| Đã hủy | Người lập đã hủy đề nghị; không thể mở lại | `cancelled` |
+- Sơ đồ vẽ tuyến dài nhất. Tuyến khác thì gửi xong chuyển thẳng tới bước đầu của tuyến đó, kể cả Chờ Chủ tịch.
+- Đề nghị do Chủ tịch lập: gửi là chuyển Đã duyệt (hoặc Chưa lập được chứng từ).
+- Ở mọi bước chờ duyệt, người duyệt trả lại được.
+- Người lập hủy được khi đề nghị ở Nháp, Bị trả lại hoặc đang chờ duyệt.
+
+| Trạng thái | Ý nghĩa | Mã | Mã thao tác dẫn tới |
+|---|---|---|---|
+| Nháp | Người lập đang soạn, chưa gửi đi | `draft` | `create` |
+| Chờ Trưởng bộ phận | Đang chờ cấp trên trực tiếp xác nhận | `head` | `submit` |
+| Chờ Giám đốc khối | Đang chờ Giám đốc khối của công ty duyệt | `dir` | `submit` · `approve` |
+| Chờ Chủ tịch | Đang chờ Chủ tịch duyệt | `chair` | `submit` |
+| Đã duyệt | Đã duyệt xong và phần mềm đã lập chứng từ chi. Từ đây, việc chi tiền được theo dõi trên chứng từ chi | `approved` | `approve` (bước cuối) · `submit` (Chủ tịch lập) · `retry` |
+| Chưa lập được chứng từ | Đã duyệt xong nhưng phần mềm chưa lập được chứng từ chi (ví dụ công ty chưa có tài khoản chi); đang chờ kế toán lập lại | `error` | `approve` (bước cuối) · `submit` (Chủ tịch lập) |
+| Bị trả lại | Người duyệt hoặc kế toán đã trả lại; người lập cần sửa rồi gửi lại | `returned` | `return` · `voucher_returned()` |
+| Đã hủy | Người lập đã hủy đề nghị; không thể mở lại | `cancelled` | `cancel` |
 
 ## 3. Input & Output
 
@@ -107,7 +102,7 @@ Sơ đồ thể hiện tuyến dài nhất (Trưởng bộ phận → Giám đ�
 | Số đề nghị bắt đầu bằng | DNTU | DNTL | DNTT | QTTU |
 | Mẫu in | 03-TT | 03-TT | 05-TT | 04-TT |
 | Thông tin bắt buộc thêm | Hạn hoàn ứng | – | Người nhận tiền, tệp đính kèm | Tệp đính kèm |
-| Kiểm tra khi gửi | – | Không vượt mức được tạm ứng (R5) | Người nhận không có hợp đồng mua đang hiệu lực (R7) | Người lập còn dư tạm ứng (R6) |
+| Kiểm tra khi gửi | – | Không vượt mức được tạm ứng (R4) | Người nhận không có hợp đồng mua đang hiệu lực (R6) | Người lập còn dư tạm ứng (R5) |
 | Phải có trong danh mục của phần mềm kế toán *(khi bật đồng bộ)* | Người lập | Người lập | Người nhận tiền | Người lập |
 | Chứng từ chi phần mềm tự lập | Chuyển khoản: phiếu Thu Chi "Tạm ứng NV (chuyển khoản)". Tiền mặt: phiếu Quỹ TM "Tạm ứng nhân viên" | Chuyển khoản: phiếu Thu Chi "Tạm ứng lương (chuyển khoản)". Tiền mặt: phiếu Quỹ TM "Tạm ứng lương". Chuyển thẳng Ngân quỹ duyệt chi | Phiếu Thanh toán đối tác cho người nhận, kèm số hóa đơn | Phiếu Quỹ TM "Quyết toán tạm ứng" bằng số nhỏ hơn giữa dư tạm ứng và số tiền quyết toán. Phần chi vượt được lập thêm một phiếu Thanh toán đối tác trả cho nhân viên |
 
@@ -126,56 +121,51 @@ Sơ đồ thể hiện tuyến dài nhất (Trưởng bộ phận → Giám đ�
 
 ## 4. Quy tắc & Edge case
 
-*R là quy tắc luôn phải đúng. E là tình huống đặc biệt và cách phần mềm xử lý. Dấu ⚠ đánh dấu chỗ phần mềm hiện chưa làm đúng. Khi góp ý, vui lòng ghi kèm mã (ví dụ "sửa R5").*
-
 **Quy tắc**
 
 - **R1** Người lập không được tự duyệt hoặc tự trả lại đề nghị của mình.
-- **R2** Chỉ người duyệt của bước hiện tại mới được duyệt hoặc trả lại. Chủ tịch được duyệt thay ở bước Giám đốc khối.
-- **R3** Chỉ người lập được sửa đề nghị, và chỉ khi đề nghị đang ở trạng thái Nháp hoặc Bị trả lại.
-- **R4** Tuyến duyệt được xác định lại mỗi lần gửi.
-- **R5** Tổng tạm ứng lương trong một tháng của một người tại một công ty không được vượt quá 50% tổng lương tháng trước (lấy từ phần mềm kế toán). Mức này tính cả các đề nghị đang chờ duyệt, đã duyệt và chưa lập được chứng từ, và được kiểm tra cả khi lưu lẫn khi gửi.
-- **R6** Chỉ được quyết toán khi người lập còn dư tạm ứng tại công ty đó.
-- **R7** Khoản thanh toán cho nhà cung cấp đang có hợp đồng mua còn hiệu lực phải được lập trong hợp đồng, không lập ở đây.
-- **R8** Việc lập chứng từ chi diễn ra trọn gói: nếu có lỗi, toàn bộ chứng từ vừa lập bị hủy và đề nghị chuyển sang Chưa lập được chứng từ, không mất dữ liệu.
-- **R9** Khi kế toán trả lại một chứng từ chi, mọi chứng từ chưa ghi sổ của cùng đề nghị đều bị hủy và đề nghị trở về Bị trả lại.
-- **R10** Nếu tài khoản đã chọn bị ngừng dùng hoặc không đúng hình thức chi, phần mềm bỏ qua tài khoản đó. Khi chưa có tài khoản hợp lệ, phần mềm tự chọn tài khoản chi nhiều nhất trong 180 ngày gần đây và đánh dấu "chưa chọn" để kế toán chọn lại.
-- **R11** Mọi thao tác trên đề nghị đều được ghi vào lịch sử.
-- **R12** Thông tin công ty trên bản in được chốt tại thời điểm gửi và không thay đổi theo các chỉnh sửa về sau.
-- **R13** Sau khi gửi, người lập vẫn được bổ sung tệp cho đến khi chứng từ chi được ghi sổ. Tệp bổ sung cũng được ghi vào lịch sử của chứng từ chi để kế toán biết.
+- **R2** Chỉ người duyệt của bước hiện tại được duyệt hoặc trả lại.
+  - Chủ tịch được duyệt thay ở bước Giám đốc khối. Giám đốc khối là giám đốc phụ trách công ty (màn hình phân quyền ghi "Giám đốc nhóm").
+  - Công ty không có Giám đốc khối thì đề nghị hiện trong mục Chờ tôi duyệt của Chủ tịch.
+  - Trả lại phải ghi lý do.
+- **R3** Tuyến duyệt được xác định lại mỗi lần gửi. Trưởng bộ phận là cấp trên trực tiếp của người lập (TOCHUC-R2) lúc gửi.
+- **R4** Tổng tạm ứng lương trong tháng của một người tại một công ty không quá 50% tổng lương tháng trước (lấy từ phần mềm kế toán).
+  - Tính cả đề nghị đang chờ duyệt, đã duyệt và chưa lập được chứng từ.
+  - Kiểm tra cả khi lưu lẫn khi gửi. Vượt mức thì bị chặn, phần mềm cho biết mức tối đa, số đã ứng và số còn được ứng.
+- **R5** Chỉ được quyết toán khi người lập còn dư tạm ứng tại công ty đó. Dư tạm ứng là số tạm ứng đã ghi sổ trừ số đã hoàn ứng, đã quyết toán và đã trừ lương. Không còn dư thì bị chặn, phần mềm gợi ý lập đề nghị Thanh toán.
+- **R6** Thanh toán cho nhà cung cấp đang có hợp đồng mua còn hiệu lực phải lập trong hợp đồng, không lập ở đây. Phần mềm chặn và hiện nút mở hợp đồng đó.
+- **R7** Khi bật đồng bộ danh mục (danh mục đối tượng, nhân viên lấy từ phần mềm kế toán), người lập hoặc người nhận chưa có trong danh mục thì không gửi được. Với người nhận, phần mềm gợi ý các tên gần đúng.
+- **R8** Lập chứng từ chi là trọn gói: lỗi một phần thì không chứng từ nào được lập, đề nghị chuyển Chưa lập được chứng từ, không mất dữ liệu. Ví dụ công ty không có tài khoản ngân hàng hoặc quỹ nào đang dùng; khi đó phần mềm báo Ngân quỹ và KTTH.
+- **R9** Kế toán trả lại một chứng từ chi thì mọi chứng từ chưa ghi sổ của cùng đề nghị bị hủy (ví dụ Quyết toán có hai chứng từ) và đề nghị về Bị trả lại.
+- **R10** Tài khoản đã chọn bị ngừng dùng hoặc không đúng hình thức chi thì không được dùng. Chưa có tài khoản hợp lệ thì phần mềm tạm chọn tài khoản chi nhiều nhất 180 ngày gần đây và đánh dấu "chưa chọn" để kế toán chọn lại.
+- **R11** Bản in theo chế độ kế toán công ty áp dụng (TT99/2025 hoặc TT133/2016). Thông tin công ty trên bản in chốt lúc gửi, không đổi theo chỉnh sửa về sau.
+- **R12** Sau khi gửi, người lập vẫn bổ sung tệp được cho đến khi chứng từ chi được ghi sổ (kế toán đã ghi vào sổ sách, không hủy hay sửa được nữa). Tệp bổ sung hiện cả trong lịch sử chứng từ chi để kế toán biết.
+- **R13** Chức năng Thiết bị tự lập và gửi đề nghị Thanh toán tiền thuê thiết bị.
 
 **Edge case**
 
 *Khi lưu hoặc gửi*
 
-- **E1** Tạm ứng lương vượt mức cho phép → phần mềm chặn và cho biết mức tối đa, số đã ứng và số còn được ứng (R5).
-- **E2** Nhân viên mới chưa có bảng lương tháng trước xin tạm ứng lương → vẫn lưu nháp được, nhưng khi gửi sẽ bị chặn và được hướng dẫn lập đề nghị Tạm ứng thường (R5).
-- **E3** Phần mềm kế toán chưa kết nối hoặc đang lỗi khi lập Tạm ứng lương → vẫn lưu nháp được, nhưng chưa gửi được.
-- **E4** Lập Quyết toán khi không còn dư tạm ứng → phần mềm chặn và gợi ý lập đề nghị Thanh toán (R6).
-- **E5** Người nhận tiền đang có hợp đồng mua còn hiệu lực → phần mềm chặn và hiện nút mở hợp đồng đó (R7).
-- **E6** Khi bật đồng bộ danh mục, người nhận hoặc người lập chưa có trong danh mục của phần mềm kế toán → phần mềm chặn; với người nhận, phần mềm gợi ý các tên gần đúng.
-- **E7** Hạng mục đã ngừng dùng → không chọn mới được; đề nghị cũ đã có hạng mục này vẫn lưu bình thường.
-- **E8** Công ty đang bị tạm dừng → không lập và không gửi được đề nghị.
+- **E1** Nhân viên mới chưa có bảng lương tháng trước xin tạm ứng lương → vẫn lưu nháp được; khi gửi bị chặn và được hướng dẫn lập đề nghị Tạm ứng thường.
+- **E2** Phần mềm kế toán chưa kết nối hoặc đang lỗi khi lập Tạm ứng lương → vẫn lưu nháp được, nhưng chưa gửi được.
+- **E3** Hạng mục đã ngừng dùng → không chọn mới được; đề nghị cũ đã có hạng mục này vẫn lưu bình thường.
+- **E4** Công ty đang bị tạm dừng → không lập và không gửi được đề nghị.
 
-*Khi duyệt và lập chứng từ*
+*Khi duyệt*
 
-- **E9** Đề nghị đang chờ Giám đốc khối nhưng công ty không còn Giám đốc khối → đề nghị hiện trong mục "Chờ tôi duyệt" của Chủ tịch (R2).
-- **E10** Trả lại mà không ghi lý do → phần mềm chặn.
-- **E11** Hai người cùng bấm duyệt bước cuối một lúc → chỉ lần bấm đầu có hiệu lực, lần sau được báo "đã được xử lý". ⚠ Hiện phần mềm chưa chặn trường hợp này nên có thể lập ra hai bộ chứng từ chi.
-- **E12** Công ty không có tài khoản ngân hàng hoặc quỹ nào đang dùng → đề nghị chuyển sang Chưa lập được chứng từ, phần mềm báo cho Ngân quỹ và KTTH (R8).
-- **E13** Quyết toán có số chi vượt dư tạm ứng → phần mềm lập hai chứng từ; nếu kế toán trả lại một chứng từ thì chứng từ còn lại cũng bị hủy (R9).
+- **E5** Hai người cùng bấm duyệt bước cuối một lúc → chỉ lần đầu có hiệu lực, lần sau được báo "đã được xử lý". ⚠ Hiện chưa chặn, có thể lập ra hai bộ chứng từ chi.
 
 *Số đề nghị, danh sách và tệp*
 
-- **E14** Hai đề nghị cùng loại, cùng công ty, cùng tháng được lập cùng lúc → phải có số khác nhau. ⚠ Hiện số được cấp bằng cách đếm rồi cộng 1 và không kiểm tra trùng, nên vẫn có thể trùng số.
-- **E15** Có hơn 1.000 đề nghị → danh sách "Tất cả" và "Chờ tôi duyệt" vẫn phải hiện đủ những đề nghị người dùng được xem. ⚠ Hiện phần mềm chỉ lấy 1.000 đề nghị mới nhất rồi mới lọc theo quyền, nên đề nghị cũ đang chờ duyệt có thể không hiện.
-- **E16** Tệp bị đổi đuôi (ví dụ tệp .exe đổi thành .pdf) → phải bị từ chối dựa trên nội dung tệp. ⚠ Hiện phần mềm chỉ kiểm tra đuôi tệp.
+- **E6** Hai đề nghị cùng loại, cùng công ty, cùng tháng được lập cùng lúc → phải có số khác nhau. ⚠ Hiện vẫn có thể trùng số.
+- **E7** Có hơn 1.000 đề nghị → danh sách Tất cả và Chờ tôi duyệt vẫn phải hiện đủ đề nghị người dùng được xem. ⚠ Hiện chỉ xét 1.000 đề nghị mới nhất, đề nghị cũ đang chờ duyệt có thể không hiện.
+- **E8** Tệp giả dạng (ví dụ tệp .exe đổi đuôi thành .pdf) → phải bị từ chối. ⚠ Hiện chưa phát hiện được.
 
 ## 5. Phân quyền
 
 | Vai trò | Quyền | Mã |
 |---|---|---|
-| Người lập | Lập, gửi và xem đề nghị của mình (kể cả bản nháp). Sửa đề nghị và xoá tệp khi đề nghị ở trạng thái Nháp hoặc Bị trả lại. Hủy đề nghị khi chưa duyệt xong. Bổ sung tệp sau khi gửi (R13) | `created_by` |
+| Người lập | Lập, gửi và xem đề nghị của mình (kể cả bản nháp). Sửa đề nghị và xoá tệp khi đề nghị ở trạng thái Nháp hoặc Bị trả lại. Hủy đề nghị khi chưa duyệt xong. Bổ sung tệp sau khi gửi (R12) | `created_by` |
 | Trưởng bộ phận | Duyệt hoặc trả lại đề nghị đang chờ mình; xem các đề nghị mình đã hoặc đang duyệt | `head_id` |
 | Giám đốc khối | Duyệt hoặc trả lại ở bước Giám đốc khối; xem mọi đề nghị của công ty mình | `director` |
 | Chủ tịch | Duyệt hoặc trả lại ở bước Chủ tịch và duyệt thay ở bước Giám đốc khối; tự lập đề nghị không cần duyệt; xem tất cả; lập lại chứng từ khi có lỗi | `chairman` |
@@ -188,27 +178,35 @@ Sơ đồ thể hiện tuyến dài nhất (Trưởng bộ phận → Giám đ�
 
 Đề nghị ở trạng thái Nháp chỉ người lập nhìn thấy.
 
-## 6. Thuật ngữ
+## 6. Trang chức năng
 
-| Thuật ngữ | Nghĩa | Mã |
-|---|---|---|
-| Chặn | Phần mềm không cho thực hiện tiếp và hiện rõ lý do | API trả lỗi 4xx kèm lý do; không chỉ ẩn nút |
-| Tuyến duyệt | Các bước duyệt mà một đề nghị phải đi qua, xác định khi gửi | `route` |
-| Người duyệt bước | Người đang có quyền duyệt đề nghị ở bước hiện tại | `holders()` |
-| Trưởng bộ phận | Cấp trên trực tiếp của người lập, khai báo ở mục Phòng ban & cấp trên | `head` |
-| Giám đốc khối | Giám đốc phụ trách công ty; trên màn hình phân quyền hiện là "Giám đốc nhóm" | `director` |
-| KTTH | Kế toán phụ trách công ty | `chief_accountant` |
-| Kế toán trưởng nhóm | Kế toán trưởng phụ trách một nhóm công ty | `group_chief` |
-| Chứng từ chi | Phiếu chi phần mềm tự lập sau khi đề nghị được duyệt, nằm ở Thu Chi, Quỹ TM hoặc Thanh toán đối tác | `cashbook` · `cash_fund` · `partner_payment` |
-| Ghi sổ | Kế toán đã ghi chứng từ vào sổ sách; từ đó chứng từ không hủy hay sửa được | `posted` |
-| Dư tạm ứng | Số tiền tạm ứng người lập còn nợ công ty, bằng tạm ứng đã ghi sổ trừ đi số đã hoàn ứng, đã quyết toán và đã trừ lương | `outstanding_advance()` |
-| Đồng bộ danh mục | Chế độ lấy danh mục đối tượng và nhân viên từ phần mềm kế toán | `master_mode()` |
-
-## 7. Chức năng liên quan
-
-| Chức năng | Liên quan thế nào |
+| Trang | Chức năng |
 |---|---|
-| Phần mềm kế toán | Cung cấp lương tháng trước để tính mức tạm ứng lương, danh mục đối tượng và nhân viên, và chế độ kế toán của từng công ty để chọn mẫu in. Ngược lại, phần mềm kế toán lấy danh sách tạm ứng lương đã chi để trừ vào bảng lương |
-| Thu Chi, Quỹ TM, Thanh toán đối tác | Nhận chứng từ chi do đề nghị tự lập và đưa vào luồng duyệt chi; báo lại cho đề nghị khi kế toán trả lại chứng từ |
-| Hợp đồng | Cho biết nhà cung cấp có đang có hợp đồng mua còn hiệu lực hay không, để chặn việc thanh toán ngoài hợp đồng |
-| Thiết bị | Tự lập và gửi đề nghị thanh toán tiền thuê thiết bị |
+| **Đề nghị** | |
+| ├ Đề nghị tạm ứng / thanh toán › tab Của tôi | Lập, sửa, gửi, hủy, bổ sung tệp, in |
+| ├ Đề nghị tạm ứng / thanh toán › tab Chờ tôi duyệt | Duyệt, trả lại |
+| └ Đề nghị tạm ứng / thanh toán › tab Tất cả | Xem, chọn tài khoản thanh toán, lập lại chứng từ |
+
+## 7. Tài khoản kiểm thử
+
+Mỗi người tham gia luồng cần một tài khoản có vai trò dưới đây. Tài khoản test và mật khẩu chung: [TAI-KHOAN-TEST.md](../TAI-KHOAN-TEST.md).
+
+| Người trong luồng | Vai trò cần có | Điều kiện thêm | Tài khoản test |
+|---|---|---|---|
+| Người lập | Bất kỳ vai trò nào trừ Quản trị hệ thống | Được giao công ty VHS. Muốn đi tuyến dài nhất thì cấp trên trực tiếp phải là trưởng bộ phận | test.nhanvien |
+| Trưởng bộ phận | Nhân viên (Trưởng phòng Kinh doanh) | Là cấp trên trực tiếp của người lập | test.truongbp |
+| Giám đốc khối | Giám đốc khối (màn hình phân quyền ghi "Giám đốc nhóm") | Được giao công ty VHS | test.giamdoc |
+| Chủ tịch | Chủ tịch | Duyệt đề nghị do Giám đốc khối lập; tự lập thì không cần duyệt | test.chutich |
+| Kế toán chọn tài khoản chi, lập lại chứng từ khi lỗi | KTTH, hoặc Kế toán viên | Được giao VHS; Kế toán viên cần quyền lập Thu Chi & Vay nợ, Quỹ TM & tạm ứng hoặc Thanh toán đối tác | test.ktth · test.ketoan |
+| Kế toán duyệt chi (trả lại được chứng từ chi) | Kế toán viên, KTTH, Kế toán trưởng nhóm, CFO, Giám đốc khối | Theo tuyến duyệt chi hiện trên chứng từ | test.ketoan → test.ktth → test.kttruong → test.cfo → test.giamdoc |
+| Ngân quỹ chi | Ngân quỹ – Thanh toán | – | test.nganquy |
+| Người chỉ xem tất cả | CFO, Kiểm soát nội bộ | – | test.cfo · test.ksnb |
+
+**Kịch bản thử nhanh:**
+
+1. **Chuẩn bị:** không cần thêm. Công ty VHS đã có tài khoản ngân hàng MB-VHS, VP-VHS-358 và quỹ TM-VHS để phần mềm lập chứng từ chi.
+2. Đăng nhập test.nhanvien → Đề nghị › Đề nghị tạm ứng / thanh toán → lập đề nghị loại Tạm ứng, công ty VHS, chuyển khoản, một dòng 2.000.000 đ, ghi lý do và hạn hoàn ứng → Gửi. Mong đợi: trạng thái Chờ Trưởng bộ phận.
+3. Đăng nhập test.truongbp → Đề nghị › Việc chờ tôi duyệt → bấm Trả lại mà bỏ trống lý do (phải bị chặn, R2), rồi ghi lý do và trả lại. test.nhanvien sửa, gửi lại; test.truongbp duyệt. Mong đợi: Chờ Giám đốc khối.
+4. Đăng nhập test.giamdoc → Đề nghị › Việc chờ tôi duyệt → Duyệt. Mong đợi: đề nghị Đã duyệt, có phiếu Thu Chi "Tạm ứng NV (chuyển khoản)" của VHS.
+5. Lần lượt test.ketoan (chọn tài khoản chi, tiếp nhận), test.ktth, test.kttruong, test.cfo, test.giamdoc duyệt phiếu ở Nghiệp vụ › Chứng từ chờ tôi xử lý, rồi test.nganquy chi. Mong đợi: phiếu Đã ghi sổ; test.nhanvien thấy đề nghị "Đã xong" ở Đề nghị › Đề nghị của tôi đang ở đâu.
+6. Lập thêm một đề nghị như bước 2 và duyệt tới bước 4, sau đó test.ketoan trả lại phiếu chi. Mong đợi: đề nghị về Bị trả lại và test.nhanvien được báo (R9). Thử thêm tuyến ngắn: test.giamdoc tự lập đề nghị thì chỉ test.chutich duyệt.

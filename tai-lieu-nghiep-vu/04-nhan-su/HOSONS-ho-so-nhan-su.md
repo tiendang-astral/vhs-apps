@@ -1,12 +1,8 @@
 # Hồ sơ nhân sự `HOSONS`
 
-> **Loại tài liệu:** Mô tả chức năng đang chạy · **Căn cứ:** Quy định Chủ tịch ngày 15/11, 16/11, 19/11 và 20/11/2026; mã nguồn `Timori-Quan-tri-tai-chinh/app/services/hrmaster.py`, `hrreq.py`, `work.py`, `hrdash.py`; `Timori-ke-toan-app/payroll.mjs` · **Cập nhật:** 21/12/2026
->
-> **Ký hiệu sơ đồ:** `["…"]` một bước công việc · `{"…"}` bước duyệt · khung = các bước thực hiện ở chức năng khác.
+> **Căn cứ:** Quy định Chủ tịch ngày 15/11, 16/11, 19/11 và 20/11/2026; mã nguồn `Timori-Quan-tri-tai-chinh/app/services/hrmaster.py`, `hrreq.py`, `work.py`, `hrdash.py`; `Timori-ke-toan-app/payroll.mjs` · **Cập nhật:** 22/12/2026
 
 **Mô tả:** Hành chính nhân sự (HCNS) khai báo nhân viên mới, sửa hồ sơ (chức danh, ngày vào làm, thử việc), cấp tài khoản đăng nhập và quản lý hợp đồng lao động trên TIMORI ONE. Khai báo của nhân viên HCNS phải qua Trưởng phòng HCNS duyệt; riêng nhân viên mới còn qua KTTH và Giám đốc khối. TIMORI ONE là nơi gốc của danh sách nhân sự: duyệt xong, phần mềm kế toán tự lấy về để tính lương, không khai nhân viên trực tiếp bên đó nữa. Khi qua ngày làm việc cuối, tài khoản của người nghỉ việc tự bị khoá.
-
-**Yêu cầu kỹ thuật:** Bản hợp đồng lao động đã ký mỗi tệp không quá 10 MB. Danh sách khai báo HCNS hiện 500 khai báo gần nhất. Danh sách gửi phần mềm kế toán gồm cả người đã nghỉ việc trong 400 ngày gần nhất. Chưa có số liệu về khối lượng.
 
 ---
 
@@ -16,7 +12,7 @@
 flowchart TD
     A["HCNS khai nhân viên mới hoặc sửa hồ sơ"] --> B{"Duyệt theo tuyến"}
     B -- "Từ chối" --> A
-    B -- "Duyệt xong" --> C
+    B -- "Duyệt" --> C
     subgraph TK["Tài khoản & phân quyền"]
         C["Chủ tịch chỉ định cấp trên, giao vai trò"]
     end
@@ -24,29 +20,18 @@ flowchart TD
     D --> E(["Kết thúc"])
 ```
 
-Nhân viên HCNS khai hồ sơ trên TIMORI ONE. Phần mềm kiểm tra dữ liệu ngay lúc khai (lỗi báo như nhập thường) nhưng chưa ghi gì; khai báo được lưu lại chờ duyệt theo tuyến ở bảng dưới. Khi bước cuối duyệt, phần mềm thực hiện đúng nội dung đã khai: tạo hồ sơ, cấp mã nhân viên, tạo tài khoản đăng nhập (nếu có) và báo phần mềm kế toán lấy danh sách mới. Với nhân viên mới, Chủ tịch được báo để chỉ định cấp trên (người duyệt) và giao vai trò ở chức năng Tài khoản & phân quyền. Sau đó HCNS khai hợp đồng lao động và đính kèm bản đã ký. Người duyệt không sửa được nội dung khai: thấy sai thì từ chối, ghi rõ ô cần sửa để HCNS khai lại.
+**Các trường hợp**
 
-**Tuyến duyệt**
-
-Tuyến duyệt phụ thuộc vào loại khai báo và người khai:
-
-| Khai báo | Người khai | Các bước duyệt | Mã |
-|---|---|---|---|
-| Nhân viên mới | Nhân viên HCNS | Trưởng phòng HCNS → KTTH → Giám đốc khối | `hrh → ktth → dir` |
-| Nhân viên mới | Trưởng phòng HCNS | KTTH → Giám đốc khối | `ktth → dir` |
-| Sửa hồ sơ, cấp tài khoản đăng nhập, khai nghỉ việc | Nhân viên HCNS | Trưởng phòng HCNS | `hrh` |
-| Sửa hồ sơ, cấp tài khoản đăng nhập, khai nghỉ việc | Trưởng phòng HCNS | Không cần duyệt; có hiệu lực ngay | – |
-| Gộp hồ sơ nhân sự trùng | Trưởng phòng HCNS | Chủ tịch | `chair` |
-| Mọi khai báo | Chủ tịch | Không cần duyệt; có hiệu lực ngay | – |
-
-- Bước nào chưa có người giữ thì phần mềm bỏ qua và ghi vào lịch sử, để không tắc việc. Nếu cả tuyến không có ai, khai báo có hiệu lực ngay.
-- Trưởng phòng HCNS phụ trách mọi công ty. KTTH và Giám đốc khối là người được giao công ty của nhân viên.
-- Chủ tịch duyệt hoặc từ chối thay được ở mọi bước khi mở chi tiết khai báo, nhưng khai báo không hiện trong mục chờ duyệt của Chủ tịch nếu chưa tới bước Chủ tịch.
-- Đổi mức đóng bảo hiểm của người đã có mức được duyệt đi theo tuyến riêng (xem tài liệu BHXH). Thông tin lương đi theo tuyến của tài liệu BANGLUONG. Khai nghỉ việc và bàn giao xem tài liệu NGHIVIEC.
+| Trường hợp | Các bước duyệt | Mã |
+|---|---|---|
+| Nhân viên HCNS khai nhân viên mới | Trưởng phòng HCNS → KTTH → Giám đốc khối | `hrh → ktth → dir` |
+| Trưởng phòng HCNS khai nhân viên mới | KTTH → Giám đốc khối | `ktth → dir` |
+| Nhân viên HCNS sửa hồ sơ, cấp tài khoản đăng nhập, khai nghỉ việc | Trưởng phòng HCNS | `hrh` |
+| Trưởng phòng HCNS sửa hồ sơ, cấp tài khoản đăng nhập, khai nghỉ việc | Không cần duyệt; có hiệu lực ngay | – |
+| Trưởng phòng HCNS đề nghị gộp hồ sơ nhân sự trùng | Chủ tịch | `chair` |
+| Chủ tịch khai bất kỳ | Không cần duyệt; có hiệu lực ngay | – |
 
 ## 2. Sơ đồ trạng thái
-
-Sơ đồ dưới là vòng đời của một khai báo HCNS.
 
 ```mermaid
 stateDiagram-v2
@@ -71,19 +56,23 @@ stateDiagram-v2
     cancelled --> [*]
 ```
 
-Nhân viên mới do Trưởng phòng HCNS khai bắt đầu thẳng ở bước Chờ KTTH. Ở mọi bước đang chờ, người duyệt có thể từ chối và người khai có thể rút lại. Khai báo bị từ chối hoặc đã rút lại không mở lại được; HCNS khai một khai báo mới.
+**Ghi chú**
 
-| Trạng thái | Ý nghĩa | Mã |
-|---|---|---|
-| Chờ Trưởng phòng HCNS | Nhân viên HCNS đã khai, chờ Trưởng phòng HCNS duyệt | `pending` · `step=hrh` |
-| Chờ KTTH | Nhân viên mới, chờ KTTH của công ty duyệt | `pending` · `step=ktth` |
-| Chờ Giám đốc khối | Nhân viên mới, chờ Giám đốc khối của công ty duyệt | `pending` · `step=dir` |
-| Chờ Chủ tịch | Đề nghị gộp hồ sơ trùng, chờ Chủ tịch duyệt | `pending` · `step=chair` |
-| Đã duyệt | Nội dung khai đã được thực hiện | `approved` |
-| Bị từ chối | Người duyệt từ chối, có ghi lý do; không có gì thay đổi | `rejected` |
-| Đã rút lại | Người khai rút lại trước khi được duyệt | `cancelled` |
+- Sơ đồ là vòng đời một khai báo HCNS.
+- Nhân viên mới do Trưởng phòng HCNS khai bắt đầu thẳng ở Chờ KTTH.
+- Ở mọi bước đang chờ, người duyệt từ chối được và người khai rút lại được.
+- Bị từ chối, Đã rút lại không mở lại được; HCNS khai một khai báo mới.
+- Bản thân hồ sơ nhân sự không qua duyệt; tình trạng tự xác định theo ngày: Thử việc (chưa qua ngày hết thử việc), Chính thức, Đã nghỉ việc (đã qua ngày làm việc cuối).
 
-Bản thân hồ sơ nhân sự có ba tình trạng, phần mềm tự xác định theo ngày: **Thử việc** (chưa qua ngày hết thử việc), **Chính thức**, và **Đã nghỉ việc** (đã qua ngày làm việc cuối).
+| Trạng thái | Ý nghĩa | Mã | Mã thao tác dẫn tới |
+|---|---|---|---|
+| Chờ Trưởng phòng HCNS | Nhân viên HCNS đã khai, chờ Trưởng phòng HCNS duyệt | `pending` · `step=hrh` | `run()` (khai báo) |
+| Chờ KTTH | Nhân viên mới, chờ KTTH của công ty duyệt | `pending` · `step=ktth` | `approve` · `run()` (Trưởng phòng HCNS khai) |
+| Chờ Giám đốc khối | Nhân viên mới, chờ Giám đốc khối của công ty duyệt | `pending` · `step=dir` | `approve` |
+| Chờ Chủ tịch | Đề nghị gộp hồ sơ trùng, chờ Chủ tịch duyệt | `pending` · `step=chair` | `run()` (đề nghị gộp) |
+| Đã duyệt | Nội dung khai đã được thực hiện | `approved` | `approve` |
+| Bị từ chối | Người duyệt từ chối, có ghi lý do; không có gì thay đổi | `rejected` | `reject` |
+| Đã rút lại | Người khai rút lại trước khi được duyệt | `cancelled` | `cancel` |
 
 ## 3. Input & Output
 
@@ -146,58 +135,57 @@ Thông tin HCNS nhập cho một hợp đồng lao động:
 
 ## 4. Quy tắc & Edge case
 
-*R là quy tắc luôn phải đúng. E là tình huống đặc biệt và cách phần mềm xử lý. Dấu ⚠ đánh dấu chỗ phần mềm hiện chưa làm đúng. Khi góp ý, vui lòng ghi kèm mã (ví dụ "sửa R5").*
-
 **Quy tắc**
 
-- **R1** Danh sách nhân sự chỉ khai ở TIMORI ONE. Phần mềm kế toán không cho thêm nhân viên mới và không cho sửa mã, họ tên, tài khoản, chức danh, phòng ban, ngày vào làm, ngày nghỉ việc của người đã có hồ sơ gốc.
-- **R2** Khai báo của nhân viên HCNS chưa có hiệu lực cho tới khi được duyệt xong.
+- **R1** Danh sách nhân sự chỉ khai ở TIMORI ONE. Phần mềm kế toán không cho thêm nhân viên mới, không cho sửa mã, họ tên, tài khoản, chức danh, phòng ban, ngày vào làm, ngày nghỉ việc của người đã có hồ sơ gốc. Danh sách gửi phần mềm kế toán gồm cả người nghỉ việc trong 400 ngày gần nhất.
+- **R2** Khai báo của nhân viên HCNS được kiểm tra ngay lúc khai nhưng chưa có hiệu lực cho tới khi duyệt xong.
 - **R3** Người khai không được tự duyệt khai báo của mình.
-- **R4** Khi duyệt, phần mềm kiểm tra lại toàn bộ nội dung đã khai rồi mới chuyển bước hoặc thực hiện. Nội dung được thực hiện dưới tên người khai.
-- **R5** Từ chối phải ghi lý do.
-- **R6** Chỉ Chủ tịch được xếp người vào phòng ban, chỉ định cấp trên trực tiếp và chuyển nhân viên sang công ty khác. HCNS chỉ sửa họ tên, chức danh, ngày vào làm, thử việc, bảo hiểm, nghỉ việc.
-- **R7** HCNS chỉ khai cho người thuộc công ty mình được giao. HCNS thuộc phòng ban dùng chung còn phụ trách mọi người của các phòng ban dùng chung.
-- **R8** Mỗi hồ sơ có một mã nhân viên duy nhất theo công ty trả lương. Chuyển sang công ty khác thì cấp mã mới của công ty đó.
-- **R9** Tài khoản của người nghỉ việc bị khoá từ ngày sau ngày làm việc cuối. Nếu Chủ tịch hoặc Quản trị mở khoá sau ngày đó thì phần mềm không khoá lại, trừ khi HCNS khai ngày nghỉ việc mới.
-- **R10** Nhân viên mới có tài khoản được tạo với vai trò Nhân viên, chỉ dùng Công việc & Nghỉ phép; muốn có chức năng tài chính thì Chủ tịch giao vai trò.
-- **R11** Hợp đồng lao động theo đúng giới hạn ở bảng Theo loại.
-- **R12** Hợp đồng đã có bản ký đính kèm chỉ Trưởng phòng HCNS hoặc Chủ tịch được xoá.
-- **R13** Chấm dứt hợp đồng lao động phải ghi ngày và lý do. Khi người lao động qua ngày làm việc cuối, phần mềm tự chấm dứt các hợp đồng đang hiệu lực (xem NGHIVIEC).
-- **R14** Gộp hồ sơ trùng: không gộp tài khoản Quản trị hệ thống hoặc Chủ tịch; không gộp hai hồ sơ cùng có tài khoản đăng nhập; hồ sơ giữ lại phải là hồ sơ có tài khoản nếu hồ sơ kia có.
-- **R15** Mọi thao tác trên khai báo và hồ sơ đều được ghi vào lịch sử.
+- **R4** Người giữ từng bước:
+  - Trưởng phòng HCNS phụ trách mọi công ty. KTTH (kế toán phụ trách công ty) và Giám đốc khối (màn hình phân quyền ghi "Giám đốc nhóm") là người được giao công ty của nhân viên.
+  - Bước chưa có người giữ thì bỏ qua và ghi vào lịch sử. Cả tuyến không có ai thì khai báo có hiệu lực ngay; chưa có Trưởng phòng HCNS thì màn hình nhắc Chủ tịch giao người.
+  - Chủ tịch duyệt hoặc từ chối thay ở mọi bước khi mở chi tiết, nhưng khai báo chỉ hiện ở mục chờ duyệt của Chủ tịch khi tới bước Chủ tịch.
+- **R5** Đổi mức đóng bảo hiểm của người đã có mức được duyệt đi theo tuyến riêng (xem BHXH). Thông tin lương theo BANGLUONG. Khai nghỉ việc và bàn giao theo NGHIVIEC.
+- **R6** Khi duyệt, nội dung được kiểm tra lại; còn sai thì không duyệt được. Duyệt xong, nội dung được thực hiện dưới tên người khai.
+- **R7** Người duyệt không sửa nội dung khai. Thấy sai thì từ chối, ghi rõ lý do và ô cần sửa để HCNS khai lại.
+- **R8** Chỉ Chủ tịch được xếp người vào phòng ban, chỉ định cấp trên trực tiếp và chuyển nhân viên sang công ty khác (TOCHUC mục 5). HCNS chỉ sửa họ tên, chức danh, ngày vào làm, thử việc, bảo hiểm, nghỉ việc.
+- **R9** HCNS chỉ khai cho người thuộc công ty mình được giao. HCNS thuộc phòng ban dùng chung (TOCHUC-R5) còn phụ trách mọi người của các phòng ban dùng chung.
+- **R10** Mỗi hồ sơ có một mã nhân viên duy nhất theo công ty trả lương (công ty ký hợp đồng lao động). Chuyển sang công ty khác thì cấp mã mới của công ty đó.
+- **R11** Tài khoản của người nghỉ việc bị khoá từ ngày sau ngày làm việc cuối. Chủ tịch hoặc Quản trị mở khoá sau ngày đó thì không bị khoá lại, trừ khi HCNS khai ngày nghỉ việc mới.
+- **R12** Qua ngày làm việc cuối, phần mềm tự chấm dứt các hợp đồng lao động đang hiệu lực của người đó (xem NGHIVIEC).
+- **R13** Gộp hồ sơ trùng:
+  - Không gộp tài khoản Quản trị hệ thống hoặc Chủ tịch.
+  - Không gộp hai hồ sơ cùng có tài khoản đăng nhập. Hồ sơ kia có tài khoản thì hồ sơ giữ lại phải là hồ sơ có tài khoản.
+  - Hai hồ sơ cùng có tên trong một bảng lương thì không gộp được; HCNS xoá dòng thừa trước.
 
 **Edge case**
 
 *Khi khai và duyệt*
 
-- **E1** Chưa có Trưởng phòng HCNS → khai báo của nhân viên HCNS có hiệu lực ngay, màn hình nhắc Chủ tịch giao người.
-- **E2** Tên đăng nhập bị người khác dùng mất trong lúc khai báo đang chờ duyệt → khi bấm duyệt, phần mềm chặn và báo rõ ô sai; người duyệt từ chối để HCNS khai lại (R4).
-- **E3** Khai báo nhân viên mới lập trước ngày 17/11/2026 (chưa có ô ngày vào làm, bảo hiểm) → vẫn duyệt được; duyệt xong phần mềm nhắc HCNS bổ sung ở hồ sơ.
-- **E4** Nhân viên mới không qua ai duyệt (cả tuyến không có người giữ) → hồ sơ được tạo ngay nhưng phòng ban HCNS đề xuất không được ghi, Chủ tịch xếp sau.
-- **E5** Hai người cùng bấm duyệt một khai báo cùng lúc → chỉ lần đầu có hiệu lực. ⚠ Hiện phần mềm chưa khoá trạng thái khi duyệt, nên nội dung có thể bị thực hiện hai lần (ví dụ tạo hai hồ sơ cho cùng một người không có tài khoản).
-- **E6** Có hơn 500 khai báo → mục chờ duyệt vẫn phải hiện đủ. ⚠ Hiện phần mềm chỉ lấy 500 khai báo mới nhất rồi mới lọc theo quyền, nên khai báo cũ đang chờ có thể không hiện.
-- **E7** Hai hồ sơ cùng công ty được tạo cùng lúc → mã nhân viên phải khác nhau. Phần mềm cấp mã bằng số lớn nhất cộng 1 và cơ sở dữ liệu không cho trùng mã. ⚠ Hiện khi trùng, thao tác thứ hai bị báo lỗi hệ thống thay vì tự cấp số tiếp theo.
+- **E1** Tên đăng nhập bị người khác dùng mất trong lúc khai báo đang chờ → bấm duyệt bị chặn, báo rõ ô sai; người duyệt từ chối để HCNS khai lại (R6).
+- **E2** Khai báo nhân viên mới lập trước ngày 17/11/2026 (chưa có ô ngày vào làm, bảo hiểm) → vẫn duyệt được; duyệt xong phần mềm nhắc HCNS bổ sung ở hồ sơ.
+- **E3** Nhân viên mới không qua ai duyệt (cả tuyến không có người giữ) → hồ sơ được tạo ngay nhưng phòng ban HCNS đề xuất không được ghi, Chủ tịch xếp sau.
+- **E4** Hai người cùng bấm duyệt một khai báo cùng lúc → chỉ lần đầu có hiệu lực. ⚠ Hiện nội dung có thể bị thực hiện hai lần (ví dụ tạo hai hồ sơ cho cùng một người không có tài khoản).
+- **E5** Có hơn 500 khai báo → mục chờ duyệt vẫn phải hiện đủ. ⚠ Hiện chỉ lấy 500 khai báo mới nhất rồi mới lọc theo quyền, nên khai báo cũ đang chờ có thể không hiện.
+- **E6** Hai hồ sơ cùng công ty được tạo cùng lúc → phải nhận hai mã nhân viên khác nhau. ⚠ Hiện thao tác thứ hai bị báo lỗi thay vì tự nhận số tiếp theo.
 
 *Nghỉ việc, chuyển công ty, đồng bộ với kế toán*
 
-- **E8** Người đã qua ngày làm việc cuối nhưng chưa ai đăng nhập hoặc mở danh mục → tài khoản phải bị khoá đúng ngày. ⚠ Hiện việc khoá chỉ chạy khi có người đăng nhập, mở danh mục nhân sự, hoặc phần mềm kế toán lấy danh sách; không có lịch chạy riêng.
-- **E9** Chủ tịch xếp người vào phòng ban của công ty khác → hồ sơ được phân về công ty đó và cấp mã mới (R8). Cách đúng để chuyển công ty là lập điều chuyển (xem DIEUCHUYEN).
-- **E10** Hồ sơ bị tắt Công việc & Nghỉ phép hoặc đổi sang Quản trị hệ thống → không còn trong danh sách gửi kế toán, bên kế toán ghi nghỉ việc ngay ngày đó. ⚠ Hiện phần mềm kế toán ghi nghỉ việc dù HCNS chưa khai nghỉ việc.
-- **E11** Phần mềm kế toán chưa kết nối hoặc đang lỗi → thao tác ở TIMORI ONE vẫn thành công; bên kế toán tự lấy lại ở lần đồng bộ sau.
-- **E12** Người mới được thêm sang phần mềm kế toán khi còn thử việc → ghi là hợp đồng thử việc, chưa đóng bảo hiểm, lương bằng 0 chờ HCNS khai thông tin lương. Người đã nghỉ việc trước khi có trong danh sách thì không được thêm.
-- **E13** Nhân viên ở phần mềm kế toán chưa từng ghép với hồ sơ gốc → giữ nguyên, không tự ghi nghỉ việc.
+- **E7** Người đã qua ngày làm việc cuối nhưng chưa ai đăng nhập hoặc mở danh mục → tài khoản phải bị khoá đúng ngày. ⚠ Hiện chỉ khoá khi có người đăng nhập, mở danh mục nhân sự, hoặc phần mềm kế toán lấy danh sách; không có lịch chạy riêng.
+- **E8** Chủ tịch xếp người vào phòng ban của công ty khác → hồ sơ được phân về công ty đó và cấp mã mới (R10). Cách đúng để chuyển công ty là lập điều chuyển (xem DIEUCHUYEN).
+- **E9** Hồ sơ bị tắt Công việc & Nghỉ phép hoặc đổi sang Quản trị hệ thống → không còn trong danh sách gửi kế toán. ⚠ Hiện phần mềm kế toán ghi nghỉ việc ngay ngày đó dù HCNS chưa khai nghỉ việc.
+- **E10** Phần mềm kế toán chưa kết nối hoặc đang lỗi → thao tác ở TIMORI ONE vẫn thành công; bên kế toán tự lấy lại ở lần đồng bộ sau.
+- **E11** Người mới được thêm sang phần mềm kế toán khi còn thử việc → ghi là hợp đồng thử việc, chưa đóng bảo hiểm, lương bằng 0 chờ HCNS khai thông tin lương. Người đã nghỉ việc trước khi có trong danh sách thì không được thêm.
+- **E12** Nhân viên ở phần mềm kế toán chưa từng ghép với hồ sơ gốc → giữ nguyên, không tự ghi nghỉ việc.
 
 *Gộp hồ sơ*
 
-- **E14** Hai hồ sơ cùng có tên trong một bảng lương → phần mềm chặn gộp và hướng dẫn HCNS xoá dòng thừa trước (R14).
-- **E15** Hồ sơ thừa chưa phát sinh dữ liệu gì → bị xoá hẳn; có dữ liệu thì bị khoá với ghi chú "đã gộp vào …", dữ liệu chuyển sang hồ sơ giữ lại.
-- **E16** Bên kế toán chưa gộp được (cùng có trong một bảng lương, hoặc chứng từ thuộc kỳ đã khoá sổ) → lệnh gộp ghi "bị chặn", lần đồng bộ sau thử lại.
-- **E17** Cùng họ tên nhưng khác công ty → phần mềm không tự coi là trùng, chỉ liệt kê riêng để HCNS kiểm tra ngày sinh, căn cước, số tài khoản trước khi đề nghị gộp.
+- **E13** Hồ sơ thừa chưa phát sinh dữ liệu gì → bị xoá hẳn. Có dữ liệu thì bị khoá với ghi chú "đã gộp vào …", dữ liệu chuyển sang hồ sơ giữ lại.
+- **E14** Bên kế toán chưa gộp được (cùng có trong một bảng lương, hoặc chứng từ thuộc kỳ đã khoá sổ) → lệnh gộp ghi "bị chặn", lần đồng bộ sau thử lại.
+- **E15** Cùng họ tên nhưng khác công ty → không tự coi là trùng, chỉ liệt kê riêng để HCNS kiểm tra ngày sinh, căn cước, số tài khoản trước khi đề nghị gộp.
 
-*Hợp đồng và tệp*
+*Tệp*
 
-- **E18** Đã hết thử việc nhưng hợp đồng đang hiệu lực vẫn là thử việc → dashboard HCNS báo Lỗi (R11).
-- **E19** Tệp bị đổi đuôi (ví dụ tệp .exe đổi thành .pdf) → phải bị từ chối dựa trên nội dung tệp. ⚠ Hiện phần mềm chỉ kiểm tra đuôi tệp.
+- **E16** Tệp bị đổi đuôi (ví dụ tệp .exe đổi thành .pdf) → phải bị từ chối. ⚠ Hiện chỉ kiểm tra đuôi tệp.
 
 ## 5. Phân quyền
 
@@ -211,33 +199,35 @@ Thông tin HCNS nhập cho một hợp đồng lao động:
 | Nhân viên | Xem bản hợp đồng lao động đã ký của chính mình | – |
 | Quản trị hệ thống | Không khai được hồ sơ nhân sự | `admin` |
 
-## 6. Thuật ngữ
+## 6. Trang chức năng
 
-| Thuật ngữ | Nghĩa | Mã |
-|---|---|---|
-| Chặn | Phần mềm không cho thực hiện tiếp và hiện rõ lý do | API trả lỗi 4xx kèm lý do; không chỉ ẩn nút |
-| HCNS | Hành chính nhân sự | `hr` · `hr_head` |
-| Khai báo HCNS | Một thay đổi về nhân sự do nhân viên HCNS khai, đang chờ hoặc đã qua duyệt | `hr_requests` |
-| Hồ sơ nhân sự gốc | Hồ sơ ở TIMORI ONE; phần mềm kế toán chỉ lấy về, không khai riêng | `work_profiles` |
-| Công ty trả lương | Công ty ký hợp đồng lao động và trả lương cho nhân viên | `home_company_id` |
-| Mã nhân viên | Mã theo công ty trả lương, ví dụ VHS-0012 | `emp_code` |
-| Hồ sơ không có tài khoản | Hồ sơ của người không dùng phần mềm (công nhân, lái xe…); HCNS hoặc cấp trên làm thay | `no_login` |
-| Ngày làm việc cuối | Ngày cuối cùng người nghỉ việc còn làm; từ hôm sau tài khoản bị khoá | `end_date` |
-| KTTH | Kế toán phụ trách công ty | `chief_accountant` |
-| Giám đốc khối | Giám đốc phụ trách công ty; trên màn hình phân quyền hiện là "Giám đốc nhóm" | `director` |
-| HĐLĐ | Hợp đồng lao động | `hr_contracts` |
-| Phòng ban dùng chung | Phòng ban cấp tập đoàn, không thuộc riêng công ty nào | `company_id = 0` |
-
-## 7. Chức năng liên quan
-
-| Chức năng | Liên quan thế nào |
+| Trang | Chức năng |
 |---|---|
-| Phần mềm kế toán | Lấy danh sách nhân sự gốc để thêm, cập nhật và ghi nghỉ việc; nhận lệnh gộp hồ sơ trùng và báo lại kết quả. Cung cấp danh sách nhân viên cũ để gộp một lần khi chuyển sang dùng hồ sơ gốc |
-| Tài khoản & phân quyền | Chủ tịch giao vai trò, công ty cho tài khoản nhân viên mới; mở khoá tài khoản |
-| Bảng lương | Lấy danh sách nhân viên theo công ty trả lương, ngày vào làm, thử việc, ngày nghỉ việc để lập bảng lương |
-| Thang lương & mức đóng BHXH | Cung cấp chức danh, bậc, mức đóng bảo hiểm khi khai nhân viên mới; đổi mức đóng đi theo tuyến riêng |
-| Nghỉ việc & bàn giao | Khai ngày làm việc cuối, bàn giao việc, chấm dứt hợp đồng lao động khi qua ngày làm việc cuối |
-| Điều chuyển công ty | Chuyển nhân viên sang công ty khác theo ngày hiệu lực, cấp mã mới |
-| Nghỉ phép | Dùng ngày vào làm, ngày hết thử việc để tính phép năm |
-| Kho thiết bị | Lập sẵn phiếu cấp phát bộ công cụ dụng cụ cho nhân viên mới; báo thiết bị cần thu hồi khi nghỉ việc |
-| Dashboard Hành chính nhân sự | Hiện hồ sơ từng người, hợp đồng lao động và các cảnh báo hợp đồng |
+| **Nhân sự** | |
+| ├ Phòng ban & cấp trên | Thêm nhân viên mới, sửa hồ sơ, cấp tài khoản, đề nghị gộp hồ sơ trùng; xếp phòng ban, cấp trên (Chủ tịch) |
+| ├ Khai báo HCNS chờ duyệt | Duyệt, từ chối; xem, rút lại khai báo của mình |
+| └ Bàn làm việc HCNS › tab Hồ sơ nhân sự, Hợp đồng lao động | Khai, sửa, chấm dứt hợp đồng lao động, đính kèm bản đã ký. Chủ tịch, Giám đốc khối, CFO thấy trang này với tên "Điều hành nhân sự" |
+| **Công việc & Nghỉ phép** | |
+| └ Hồ sơ & hợp đồng của tôi | Xem hồ sơ và hợp đồng đã ký của mình |
+
+## 7. Tài khoản kiểm thử
+
+Mỗi người tham gia luồng cần một tài khoản có vai trò dưới đây. Tài khoản test và mật khẩu chung: [TAI-KHOAN-TEST.md](../TAI-KHOAN-TEST.md).
+
+| Người trong luồng | Vai trò cần có | Điều kiện thêm | Tài khoản test |
+|---|---|---|---|
+| Người khai hồ sơ | Nhân viên HCNS | Được giao công ty của nhân viên (VHS) | test.hcns |
+| Duyệt bước Trưởng phòng HCNS; khai có hiệu lực ngay | Trưởng phòng HCNS | Không cần giao công ty: phụ trách mọi công ty | test.truonghcns |
+| Duyệt bước KTTH (nhân viên mới) | KTTH | Được giao công ty của nhân viên mới | test.ktth |
+| Duyệt bước Giám đốc khối (nhân viên mới) | Giám đốc khối | Được giao công ty của nhân viên mới | test.giamdoc |
+| Chỉ định cấp trên, giao vai trò; duyệt gộp hồ sơ trùng | Chủ tịch | – | test.chutich |
+| Nhân viên xem hợp đồng của mình | Nhân viên | Đã có hợp đồng lao động được khai | test.nhanvien2 |
+
+**Kịch bản thử nhanh:**
+
+1. Đăng nhập test.hcns → Nhân sự › Phòng ban & cấp trên → Thêm nhân viên, công ty VHS, cấp tài khoản ngay → khai báo chờ Trưởng phòng HCNS duyệt.
+2. Đăng nhập test.truonghcns → Đề nghị › Việc chờ tôi duyệt → Duyệt. Lần lượt đăng nhập test.ktth rồi test.giamdoc và duyệt. Kết quả: hồ sơ có mã nhân viên VHS-…, tài khoản đăng nhập được tạo.
+3. Đăng nhập test.chutich → Nhân sự › Phòng ban & cấp trên → xếp nhân viên mới vào phòng Kinh doanh (TEST), cấp trên test.truongbp.
+4. Đăng nhập test.hcns → Nhân sự › Bàn làm việc HCNS › tab Hồ sơ nhân sự → mở test.nhanvien2 → Thêm hợp đồng, đính kèm một tệp PDF dưới 10 MB.
+5. Đăng nhập test.nhanvien2 → Công việc & Nghỉ phép › Hồ sơ & hợp đồng của tôi → thấy hợp đồng vừa khai và mở được bản đã ký.
+6. Thử từ chối: test.hcns sửa chức danh của test.nhanvien ở Phòng ban & cấp trên → test.truonghcns từ chối, ghi lý do → hồ sơ không đổi, test.hcns thấy khai báo "Bị từ chối" ở Đề nghị của tôi đang ở đâu.

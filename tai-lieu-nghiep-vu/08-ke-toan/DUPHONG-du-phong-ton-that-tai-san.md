@@ -1,12 +1,8 @@
 # Trích lập, hoàn nhập dự phòng tổn thất tài sản `DUPHONG`
 
-> **Loại tài liệu:** Mô tả chức năng đang chạy · **Căn cứ:** TT 48/2019/TT-BTC (sửa đổi bởi TT 24/2022/TT-BTC), TT 99/2025/TT-BTC; mã nguồn `Timori-ke-toan-app/provisions.mjs` · **Cập nhật:** 21/12/2026
->
-> **Ký hiệu sơ đồ:** `["…"]` một bước công việc · `{"…"}` bước duyệt · khung = các bước thực hiện ở chức năng khác.
+> **Căn cứ:** TT 48/2019/TT-BTC (sửa đổi bởi TT 24/2022/TT-BTC), TT 99/2025/TT-BTC; mã nguồn `Timori-ke-toan-app/provisions.mjs` · **Cập nhật:** 22/12/2026
 
 **Mô tả:** Vào cuối kỳ (thường là ngày 31/12), Kế toán trưởng mở bảng tính dự phòng của một công ty trên phần mềm kế toán. Phần mềm tự tính tuổi nợ của từng khách hàng và mức dự phòng nợ phải thu khó đòi theo TT 48; Kế toán trưởng bổ sung giá trị thuần của hàng tồn kho và số dự phòng tổn thất đầu tư. Phần mềm so sánh số phải có với số dự phòng đang có trên sổ, rồi ghi sổ một chứng từ dự phòng gồm phần trích thêm và phần hoàn nhập. Cùng màn hình còn có chức năng lập chứng từ xóa nợ phải thu không có khả năng thu hồi.
-
-**Yêu cầu kỹ thuật:** Bảng tính được tính lại từ toàn bộ chứng từ đã ghi sổ đến ngày lập mỗi lần xem. Bảng tính in được và xuất được ra tệp CSV. Chưa có số liệu về khối lượng.
 
 ---
 
@@ -25,13 +21,7 @@ flowchart TD
     W --> W2 --> E(["Kết thúc: nợ đã xóa khỏi sổ"])
 ```
 
-Kế toán trưởng chọn công ty và ngày lập dự phòng. Phần mềm hiện ba bảng: nợ phải thu khó đòi, giảm giá hàng tồn kho và tổn thất đầu tư. Nếu công ty đã ghi sổ dự phòng ở một kỳ trước, phần mềm tự điền lại các số Kế toán trưởng đã nhập lần đó. Kế toán trưởng nhập hoặc sửa số, bấm tính lại để xem bản xem trước (tổng dự phòng phải có, số trích thêm, số hoàn nhập), rồi bấm ghi sổ. Không có bước duyệt riêng: chứng từ dự phòng được ghi sổ ngay khi Kế toán trưởng xác nhận.
-
-Khi một khoản nợ chắc chắn không thu được và đã có quyết định xử lý, Kế toán trưởng lập chứng từ xóa nợ. Phần mềm tạo chứng từ ở trạng thái Nháp và mở ra để kế toán kiểm tra rồi ghi sổ theo luồng chứng từ thông thường.
-
 ## 2. Sơ đồ trạng thái
-
-Lần lập dự phòng không có trạng thái riêng; trạng thái của nó là trạng thái của chứng từ dự phòng mà phần mềm tự lập.
 
 ```mermaid
 stateDiagram-v2
@@ -45,13 +35,18 @@ stateDiagram-v2
     posted --> [*]
 ```
 
-Chứng từ dự phòng được lập thẳng ở trạng thái Đã ghi sổ. Muốn lập lại cho cùng ngày, Kế toán trưởng bỏ ghi sổ, kế toán hủy chứng từ, rồi chạy lại ở màn hình dự phòng. Chứng từ dự phòng đã hủy không khôi phục được. Chứng từ xóa nợ là chứng từ thông thường nên đi theo vòng trạng thái của chứng từ kế toán (Nháp, Đã ghi sổ, Đã hủy, khôi phục được).
+**Ghi chú**
 
-| Trạng thái | Ý nghĩa | Mã |
-|---|---|---|
-| Đã ghi sổ | Số dự phòng đã vào sổ sách; lần lập được tính là đã làm | `posted` |
-| Nháp | Kế toán trưởng đã bỏ ghi sổ; vẫn chặn lập lại cho cùng ngày cho tới khi bị hủy | `draft` |
-| Đã hủy | Chứng từ không còn hiệu lực; được phép lập lại cho ngày đó | `cancelled` |
+- Lần lập dự phòng không có trạng thái riêng; trạng thái là của chứng từ dự phòng phần mềm tự lập.
+- Không có bước duyệt: chứng từ dự phòng được ghi sổ ngay khi Kế toán trưởng bấm ghi sổ.
+- Bỏ ghi sổ, hủy làm ở màn hình Chứng từ. Chứng từ dự phòng đã hủy không khôi phục được.
+- Chứng từ xóa nợ là chứng từ thông thường, đi theo vòng trạng thái của chứng từ kế toán (xem CHUNGTUKT).
+
+| Trạng thái | Ý nghĩa | Mã | Mã thao tác dẫn tới |
+|---|---|---|---|
+| Đã ghi sổ | Số dự phòng đã vào sổ sách; lần lập được tính là đã làm | `posted` | `runDP()` |
+| Nháp | Kế toán trưởng đã bỏ ghi sổ; vẫn chặn lập lại cho cùng ngày cho tới khi bị hủy | `draft` | `unpost` |
+| Đã hủy | Chứng từ không còn hiệu lực; được phép lập lại cho ngày đó | `cancelled` | `cancel` |
 
 ## 3. Input & Output
 
@@ -60,7 +55,7 @@ Chứng từ dự phòng được lập thẳng ở trạng thái Đã ghi sổ.
 | Trường | Bắt buộc | Ràng buộc | Mã |
 |---|---|---|---|
 | Công ty | Có | Công ty người dùng được giao | `company_id` |
-| Ngày lập dự phòng | Có | Ngày hợp lệ, không thuộc kỳ đã khóa sổ. Mặc định là ngày cuối kỳ đang xem | `date` |
+| Ngày lập dự phòng | Có | Ngày hợp lệ, không thuộc kỳ đã khóa sổ (bị chặn thì gợi ý ngày đầu kỳ đang mở). Mặc định là ngày cuối kỳ đang xem | `date` |
 | Dự phòng tự nhập cho một khách hàng | Không | Số tiền nguyên, không âm. Dùng khi số theo TT 48 không phù hợp, ví dụ con nợ phá sản, bỏ trốn dù chưa quá hạn. Để trống thì dùng số theo TT 48 | `overrides[].amount` |
 | Lý do tự nhập | Khi có số tự nhập | Tối đa 300 ký tự | `overrides[].reason` |
 | Giá trị thuần có thể thực hiện của mặt hàng | Không | Đơn giá, không âm. Bằng giá bán ước tính trừ chi phí ước tính để hoàn thành và tiêu thụ. Để trống thì giữ nguyên số dự phòng đã lập cho mặt hàng đó | `nrv[]` |
@@ -82,7 +77,7 @@ Chứng từ dự phòng được lập thẳng ở trạng thái Đã ghi sổ.
 |---|---|---|---|
 | Tài khoản dự phòng | `2293` | `2294` | `2292` |
 | Theo dõi theo | Từng khách hàng | Từng mặt hàng | Từng đơn vị nhận đầu tư |
-| Số phải có | Phần mềm tự tính theo tuổi nợ (bảng mức trích dưới); Kế toán trưởng có thể nhập số khác kèm lý do | Giá gốc tồn kho trừ số lượng tồn nhân giá trị thuần, không âm | Kế toán trưởng nhập theo báo cáo tài chính của bên nhận đầu tư |
+| Số phải có | Phần mềm tự tính theo tuổi nợ (bảng mức trích dưới); Kế toán trưởng có thể nhập số khác kèm lý do | Giá gốc tồn kho tại ngày lập (lấy từ Kho) trừ số lượng tồn nhân giá trị thuần, không âm | Kế toán trưởng nhập theo báo cáo tài chính của bên nhận đầu tư |
 | Trích thêm ghi vào | Chi phí dự phòng trong chi phí quản lý doanh nghiệp (`6426`) | Giá vốn hàng bán, tài khoản chi tiết dự phòng nếu có (`632` / `6328`) | Chi phí tài chính, tài khoản chi tiết dự phòng nếu có (`635` / `6353`) |
 | Hoàn nhập | Ghi ngược lại bút toán trích thêm | Ghi ngược lại | Ghi ngược lại |
 
@@ -101,8 +96,8 @@ Mức trích dự phòng nợ phải thu khó đòi theo thời gian quá hạn,
 
 | Kết quả | Khi nào | Gửi cho ai / lưu ở đâu | Mã |
 |---|---|---|---|
-| Bảng tính dự phòng (bản xem trước) | Mỗi lần mở hoặc tính lại | Màn hình Cuối kỳ → Trích lập dự phòng; in hoặc xuất CSV được. Kèm danh sách cảnh báo (R13) | `preview()` |
-| Bảng tuổi nợ | Khi xem bảng tính hoặc báo cáo | Số dư nợ của từng khách hàng chia theo các khoảng quá hạn | `aging()` |
+| Bảng tính dự phòng (bản xem trước) | Mỗi lần mở hoặc tính lại | Tính lại từ toàn bộ chứng từ đã ghi sổ đến ngày lập. Màn hình Cuối kỳ → Trích lập dự phòng; in hoặc xuất CSV được. Kèm danh sách cảnh báo (R8) | `preview()` |
+| Bảng tuổi nợ | Khi xem bảng tính hoặc báo cáo | Số dư nợ của từng khách hàng chia theo các khoảng quá hạn; thuyết minh mục "Nợ xấu" trên BCTC lấy bảng này và số dự phòng đã lập | `aging()` |
 | Chứng từ dự phòng | Khi Kế toán trưởng ghi sổ | Sổ sách công ty, loại chứng từ DP, đã ghi sổ; số chứng từ theo dạng DP[năm]-[5 chữ số] | `vouchers` type `DP` |
 | Hồ sơ lần lập dự phòng | Cùng lúc với chứng từ | Lưu ngày, số Kế toán trưởng đã nhập và chi tiết bảng tính tại thời điểm ghi sổ; dùng để tự điền lại ở lần sau | `provision_runs` |
 | Chứng từ xóa nợ | Khi Kế toán trưởng lập xóa nợ | Chứng từ nghiệp vụ khác ở trạng thái Nháp, chờ kế toán ghi sổ | `vouchers` type `NVK` |
@@ -111,54 +106,39 @@ Mức trích dự phòng nợ phải thu khó đòi theo thời gian quá hạn,
 
 ## 4. Quy tắc & Edge case
 
-*R là quy tắc luôn phải đúng. E là tình huống đặc biệt và cách phần mềm xử lý. Dấu ⚠ đánh dấu chỗ phần mềm hiện chưa làm đúng. Khi góp ý, vui lòng ghi kèm mã (ví dụ "sửa R5").*
-
 **Quy tắc**
 
-- **R1** Chỉ Kế toán trưởng (hoặc Quản trị hệ thống) được ghi sổ dự phòng và lập chứng từ xóa nợ.
-- **R2** Chứng từ dự phòng chỉ ghi phần chênh lệch giữa số dự phòng phải có và số dư dự phòng đang có trên sổ tại ngày lập: chênh lệch dương thì trích thêm, chênh lệch âm thì hoàn nhập.
-- **R3** Mỗi công ty chỉ có một chứng từ dự phòng còn hiệu lực cho một ngày lập.
-- **R4** Không được lập tay chứng từ dự phòng ở màn hình chứng từ; chỉ lập được từ màn hình dự phòng.
-- **R5** Hạn thanh toán của một khoản nợ bằng ngày chứng từ cộng số ngày "Hạn thanh toán" khai báo ở danh mục đối tượng. Nếu diễn giải ghi "hạn thanh toán" hoặc "hạn TT" kèm một ngày, phần mềm dùng ngày đó.
-- **R6** Với số dư nợ đầu kỳ nhập khi bắt đầu dùng phần mềm, ngày phát sinh nợ là ngày hóa đơn ghi trong diễn giải (ví dụ "HĐ 0000123 ngày 15/06/2023").
-- **R7** Số tiền khách hàng đã trả được trừ vào khoản nợ phát sinh sớm nhất trước. Nợ Phải thu khách hàng và Phải thu khác của cùng một khách hàng được gộp lại để tính.
-- **R8** Mức trích nợ phải thu khó đòi tính riêng cho từng khoản nợ còn lại theo bảng mức trích ở mục 3, rồi cộng lại theo khách hàng.
-- **R9** Số dự phòng tự nhập cho một khách hàng thay thế hoàn toàn số tính theo TT 48 và phải có lý do.
-- **R10** Mặt hàng hoặc đơn vị nhận đầu tư không được nhập số mới thì giữ nguyên số dự phòng đang có, không trích thêm cũng không hoàn nhập.
-- **R11** Các tài khoản dùng để ghi dự phòng phải tồn tại và là tài khoản chi tiết; nếu không, phần mềm chặn ghi sổ.
-- **R12** Khi xóa nợ, phần đã lập dự phòng của khách hàng được dùng trước; phần còn lại ghi vào chi phí quản lý doanh nghiệp.
-- **R13** Bảng tính cảnh báo (không chặn) khi: số dự phòng của một khách hàng lớn hơn số dư nợ; có nợ phải thu không gắn khách hàng; khách hàng là công ty nội bộ trong Group có số phải trích.
-- **R14** Kỳ kiểm tra kết thúc ngày 31/12 mà còn khách hàng có số dự phòng theo TT 48 khác số đang có, và chưa có chứng từ dự phòng đã ghi sổ đúng ngày 31/12, thì phần mềm báo "Chưa lập dự phòng cuối năm".
-- **R15** Lần lập và lần xóa nợ đều được ghi vào nhật ký.
+- **R1** Chứng từ dự phòng chỉ ghi phần chênh lệch giữa số phải có (số dự phòng cần có trên sổ tại ngày lập) và số đã lập (số dư dự phòng đang có trên sổ).
+  - Chênh lệch dương thì trích thêm: tăng dự phòng, tăng chi phí.
+  - Chênh lệch âm thì hoàn nhập: giảm dự phòng lập thừa, giảm chi phí.
+  - Không có chênh lệch thì bị chặn vì không có gì để ghi sổ.
+- **R2** Mỗi công ty chỉ có một chứng từ dự phòng còn hiệu lực cho một ngày lập. Chứng từ cùng ngày chưa hủy (kể cả đã bỏ ghi sổ về Nháp) thì bị chặn, phải bỏ ghi sổ và hủy chứng từ đó trước.
+- **R3** Không được lập tay chứng từ dự phòng ở màn hình chứng từ; chỉ lập được từ màn hình dự phòng.
+- **R4** Tuổi nợ là thời gian một khoản nợ đã quá hạn thanh toán, tính đến ngày lập dự phòng.
+  - Hạn thanh toán bằng ngày chứng từ cộng số ngày "Hạn thanh toán" khai ở danh mục đối tượng. Chưa khai thì hạn là chính ngày chứng từ, quá hạn ngay từ hôm sau.
+  - Diễn giải ghi "hạn thanh toán" hoặc "hạn TT" kèm một ngày thì dùng ngày đó.
+  - Số dư nợ đầu kỳ nhập khi bắt đầu dùng phần mềm: ngày phát sinh nợ là ngày hóa đơn ghi trong diễn giải (ví dụ "HĐ 0000123 ngày 15/06/2023").
+  - Số khách hàng đã trả được trừ vào khoản nợ phát sinh sớm nhất trước. Nợ Phải thu khách hàng và Phải thu khác của cùng khách hàng được gộp lại để tính.
+- **R5** Số dự phòng tự nhập cho một khách hàng thay thế hoàn toàn số tính theo TT 48. Lần lập sau tự điền lại số tự nhập lần trước; Kế toán trưởng xóa ô tự nhập thì quay về số theo TT 48 và có thể hoàn nhập.
+- **R6** Các tài khoản dùng để ghi dự phòng phải có và là tài khoản chi tiết. Công ty đã tách các tài khoản này thành tài khoản con thì bị chặn, phải kiểm tra hệ thống tài khoản.
+- **R7** Khi xóa nợ, phần đã lập dự phòng của khách hàng được dùng trước; phần còn lại ghi vào chi phí quản lý doanh nghiệp.
+- **R8** Bảng tính cảnh báo, không chặn, khi:
+  - Số dự phòng của một khách hàng lớn hơn số dư nợ. ⚠ Hiện vẫn cho ghi sổ, nên dự phòng có thể vượt số nợ.
+  - Có nợ phải thu không gắn khách hàng: không tính được tuổi nợ nên không trích. Cảnh báo cả ở bảng tính lẫn Kiểm tra số liệu.
+  - Khách hàng là công ty nội bộ Group có số phải trích: vẫn tính theo TT 48 nhưng nhắc xem xét, vì khi hợp nhất phải loại trừ.
+- **R9** Kỳ kiểm tra kết thúc ngày 31/12 mà còn khách hàng có số theo TT 48 khác số đang có, và chưa có chứng từ dự phòng đã ghi sổ đúng ngày 31/12, thì báo "Chưa lập dự phòng cuối năm".
+  - Nhiệm vụ năm "Trích lập dự phòng cuối năm" ở Kiểm tra kế toán hằng tuần (TIMORI ONE) hạn 31/03 năm sau, xong khi có chứng từ này.
+  - Ghi sổ ngày 30/12 thay vì 31/12 thì vẫn bị báo và nhiệm vụ năm vẫn chưa xong.
+- **R10** Công ty chưa được Chủ tịch duyệt trên TIMORI ONE hoặc bị từ chối thì không ghi sổ dự phòng được.
+- **R11** Lập dự phòng trước khi kết chuyển và khóa sổ cuối kỳ.
 
 **Edge case**
 
-*Khi tính bảng dự phòng*
-
-- **E1** Nợ phải thu không gắn khách hàng → không tính được tuổi nợ nên không trích dự phòng; phần mềm cảnh báo cần bổ sung đối tượng, cả ở bảng tính lẫn ở Kiểm tra số liệu (R13).
-- **E2** Khách hàng đã trả hết hoặc trả trước (dư nợ bằng 0 hoặc âm) nhưng còn dự phòng cũ → số phải có bằng 0, phần mềm hoàn nhập toàn bộ (R2).
-- **E3** Khách hàng là công ty nội bộ Group → vẫn tính theo TT 48 nhưng phần mềm nhắc xem xét trước khi trích, vì khi hợp nhất phải loại trừ (R13).
-- **E4** Kế toán trưởng nhập dự phòng lớn hơn số dư nợ của khách hàng → phần mềm cảnh báo (R13). ⚠ Hiện phần mềm vẫn cho ghi sổ, nên số dự phòng có thể vượt số nợ.
-- **E5** Đã có lần lập ở kỳ trước có số tự nhập → phần mềm tự điền lại số đó. Kế toán trưởng xóa ô tự nhập thì phần mềm quay về số theo TT 48 và có thể hoàn nhập (R9).
-- **E6** Khách hàng chưa khai báo số ngày hạn thanh toán → hạn thanh toán là chính ngày chứng từ, nợ bắt đầu tính quá hạn ngay từ hôm sau (R5).
-
-*Khi ghi sổ*
-
-- **E7** Đã có chứng từ dự phòng chưa hủy cho cùng ngày (kể cả đã bỏ ghi sổ về Nháp) → phần mềm chặn và yêu cầu bỏ ghi sổ, hủy chứng từ đó trước (R3).
-- **E8** Số phải có bằng đúng số đang có, không có chênh lệch → phần mềm chặn vì không có gì để ghi sổ (R2).
-- **E9** Ngày lập thuộc kỳ đã khóa sổ → phần mềm chặn và gợi ý ghi vào ngày đầu kỳ đang mở.
-- **E10** Công ty đã tách tài khoản chi phí dự phòng hoặc tài khoản dự phòng thành tài khoản con → phần mềm chặn và yêu cầu kiểm tra hệ thống tài khoản (R11).
-- **E11** Công ty chưa được Chủ tịch duyệt trên TIMORI ONE hoặc bị từ chối → không ghi sổ được.
-- **E12** Kế toán trưởng lập dự phòng cho một ngày sớm hơn lần lập đã ghi sổ trước đó → phải tính lại cả lần sau. ⚠ Hiện phần mềm chỉ chặn trùng đúng ngày; lần lập lùi ngày không tính tới chứng từ của ngày sau, nên số dự phòng ở ngày sau bị cộng dồn và lệch so với số phải có.
-- **E13** Kế toán trưởng ghi sổ dự phòng ngày 30/12 thay vì 31/12 → phần mềm vẫn báo "Chưa lập dự phòng cuối năm" và nhiệm vụ năm trên TIMORI ONE vẫn chưa xong, vì chỉ tính lần lập đúng ngày 31/12 (R14).
-
-*Khi xóa nợ*
-
-- **E14** Số xóa nợ lớn hơn số dư nợ của khách hàng → phần mềm chặn và cho biết số dư (R12).
-- **E15** Không ghi căn cứ xóa nợ → phần mềm chặn.
-- **E16** Khách hàng có nợ ở cả Phải thu khách hàng và Phải thu khác → phải kiểm tra số dư của đúng tài khoản được chọn. ⚠ Hiện phần mềm so với tổng của hai tài khoản, nên có thể xóa nợ vượt số dư của tài khoản được chọn.
-- **E17** Lập hai chứng từ xóa nợ nháp cho cùng khách hàng, hoặc chạy lại dự phòng trước khi ghi sổ chứng từ xóa nợ → phải kiểm tra lại số dư nợ và số dự phòng khi ghi sổ. ⚠ Hiện phần mềm chỉ kiểm tra lúc lập nháp; khi ghi sổ không kiểm tra lại, nên tổng số xóa có thể vượt số nợ và phần dùng dự phòng có thể không còn đúng.
-- **E18** Chứng từ xóa nợ nháp do Kế toán trưởng lập → kế toán viên mở ra được. ⚠ Hiện kế toán viên được sửa số tiền và ghi sổ chứng từ này mà không cần Kế toán trưởng xác nhận lại.
+- **E1** Khách hàng đã trả hết hoặc trả trước (dư nợ bằng 0 hoặc âm) nhưng còn dự phòng cũ → số phải có bằng 0, hoàn nhập toàn bộ.
+- **E2** Lập dự phòng cho một ngày sớm hơn lần lập đã ghi sổ trước đó → phải tính lại cả lần sau. ⚠ Hiện chỉ chặn trùng đúng ngày; số dự phòng ở ngày sau bị cộng dồn và lệch so với số phải có.
+- **E3** Khách hàng có nợ ở cả Phải thu khách hàng và Phải thu khác, xóa nợ một tài khoản → phải so với số dư của đúng tài khoản được chọn. ⚠ Hiện so với tổng hai tài khoản, nên có thể xóa vượt số dư của tài khoản được chọn.
+- **E4** Lập hai chứng từ xóa nợ nháp cho cùng khách hàng, hoặc chạy lại dự phòng trước khi ghi sổ chứng từ xóa nợ → phải kiểm tra lại số dư nợ và số dự phòng khi ghi sổ. ⚠ Hiện chỉ kiểm tra lúc lập nháp, nên tổng số xóa có thể vượt số nợ và phần dùng dự phòng có thể không còn đúng.
+- **E5** Chứng từ xóa nợ nháp do Kế toán trưởng lập → kế toán viên mở ra được. ⚠ Hiện kế toán viên sửa được số tiền và ghi sổ mà không cần Kế toán trưởng xác nhận lại.
 
 ## 5. Phân quyền
 
@@ -168,34 +148,34 @@ Quyền theo vai trò trên phần mềm kế toán, chỉ với công ty ngư�
 |---|---|---|
 | Kế toán trưởng | Xem bảng tính và bảng tuổi nợ; nhập số, ghi sổ dự phòng; bỏ ghi sổ chứng từ dự phòng; lập chứng từ xóa nợ | `ktt` |
 | Quản trị hệ thống | Như Kế toán trưởng, với mọi công ty | `admin` |
-| Kế toán viên | Xem bảng tính và bảng tuổi nợ, không nhập số; hủy chứng từ dự phòng sau khi Kế toán trưởng đã bỏ ghi sổ; sửa và ghi sổ chứng từ xóa nợ nháp (E18) | `ketoan` |
+| Kế toán viên | Xem bảng tính và bảng tuổi nợ, không nhập số; hủy chứng từ dự phòng sau khi Kế toán trưởng đã bỏ ghi sổ; sửa và ghi sổ chứng từ xóa nợ nháp (E5) | `ketoan` |
 | Chỉ xem | Xem bảng tính và bảng tuổi nợ | `viewer` |
 | Hành chính nhân sự | Không xem được | `hcns` |
 
-## 6. Thuật ngữ
+## 6. Trang chức năng
 
-| Thuật ngữ | Nghĩa | Mã |
-|---|---|---|
-| Chặn | Phần mềm không cho thực hiện tiếp và hiện rõ lý do | API trả lỗi 4xx kèm lý do; không chỉ ẩn nút |
-| Dự phòng | Khoản ghi trước vào chi phí cho tổn thất có thể xảy ra với tài sản | TK `229` |
-| Trích lập | Ghi tăng số dự phòng, đồng thời tăng chi phí | – |
-| Hoàn nhập | Ghi giảm số dự phòng đã lập thừa, đồng thời giảm chi phí | – |
-| Tuổi nợ | Thời gian một khoản nợ đã quá hạn thanh toán tính đến ngày lập dự phòng | `aging()` |
-| Giá trị thuần có thể thực hiện | Giá bán ước tính của hàng tồn kho trừ chi phí ước tính để hoàn thành và bán được hàng | `nrv` |
-| Số phải có | Số dự phòng cần có trên sổ tại ngày lập | `required` |
-| Đã lập | Số dư dự phòng đang có trên sổ tại ngày lập, theo các chứng từ đã ghi sổ | `current` |
-| Xóa nợ | Ghi giảm khoản phải thu không còn khả năng thu hồi khỏi sổ, sau khi có quyết định xử lý | `writeOff()` |
-| TT 48 | Thông tư 48/2019/TT-BTC về trích lập và xử lý các khoản dự phòng | – |
-
-## 7. Chức năng liên quan
-
-| Chức năng | Liên quan thế nào |
+| Trang | Chức năng |
 |---|---|
-| Danh mục đối tượng | Cung cấp số ngày hạn thanh toán của khách hàng để tính tuổi nợ và cho biết khách hàng nào là công ty nội bộ Group |
-| Chứng từ kế toán | Cung cấp các khoản nợ, khoản thu và số dư dự phòng đã ghi sổ; nhận chứng từ dự phòng và chứng từ xóa nợ. Bỏ ghi sổ, hủy chứng từ dự phòng thực hiện ở đây |
-| Kho | Cung cấp số lượng và giá gốc hàng tồn kho tại ngày lập để tính dự phòng giảm giá |
-| Kết chuyển & khóa sổ | Dự phòng là một bước trước kết chuyển cuối kỳ; kỳ đã khóa sổ thì không lập dự phòng được |
-| Báo cáo tài chính | Số dự phòng hiện trên bảng cân đối kế toán; thuyết minh mục "Nợ xấu" lấy bảng tuổi nợ và số dự phòng đã lập |
-| Kiểm tra số liệu | Nhận cảnh báo "Chưa lập dự phòng cuối năm" và "Phải thu không gắn đối tượng" |
-| Kiểm tra kế toán hằng tuần (TIMORI ONE) | Theo dõi nhiệm vụ năm "Trích lập dự phòng cuối năm", hạn 31/03 năm sau; nhiệm vụ được tính là xong khi có chứng từ dự phòng đã ghi sổ ngày 31/12 |
-| Duyệt khai báo (TIMORI ONE) | Công ty chưa được Chủ tịch duyệt thì không ghi sổ dự phòng được |
+| **Cuối kỳ** (phần mềm Kế toán) | |
+| ├ Trích lập dự phòng › tab Phải thu khó đòi (2293) | Xem tuổi nợ, Nhập số tự nhập |
+| ├ Trích lập dự phòng › tab Giảm giá hàng tồn kho (2294) | Nhập giá trị thuần |
+| ├ Trích lập dự phòng › tab Tổn thất đầu tư (2292) | Nhập số phải có |
+| └ Trích lập dự phòng | Xem, Ghi sổ trích lập / hoàn nhập, Xóa nợ, In, Xuất CSV |
+
+## 7. Tài khoản kiểm thử
+
+Mỗi người tham gia luồng cần một tài khoản có vai trò dưới đây. Tài khoản test và mật khẩu chung: [TAI-KHOAN-TEST.md](../TAI-KHOAN-TEST.md). Vai trò ghi theo phần mềm Kế toán (do TIMORI ONE cấp khi đăng nhập chung), trừ các bước làm ở TIMORI ONE. Mọi tài khoản test được giao công ty VHS; thử ở công ty VHS.
+
+| Người trong luồng | Vai trò cần có | Điều kiện thêm | Tài khoản test |
+|---|---|---|---|
+| Kế toán trưởng nhập số, ghi sổ dự phòng, lập chứng từ xóa nợ | Kế toán trưởng | – | test.kttruong hoặc test.ktth |
+| Kế toán viên kiểm tra, ghi sổ chứng từ xóa nợ | Kế toán viên | – | test.ketoan |
+| Người chỉ xem bảng tính | Chỉ xem | – | test.cfo |
+
+**Kịch bản thử nhanh:**
+
+1. Chuẩn bị: đăng nhập phần mềm Kế toán bằng test.ketoan, chọn VHS. Ở Danh mục › Khách hàng, NCC, NV chọn một khách hàng, khai hạn thanh toán 30 ngày. Lập và ghi sổ một chứng từ ngày 15/04/2026 ghi Nợ 131 khách hàng đó, Có 5113 (nếu VHS đã chọn mảng kinh doanh thì dùng một TK con của 5113), số tiền 100.000.000 đ.
+2. Đăng nhập test.kttruong, vào Cuối kỳ › Trích lập dự phòng, chọn ngày lập 31/12/2026. Mong đợi: tab Phải thu khó đòi (2293) hiện khoản nợ quá hạn từ 6 tháng đến dưới 1 năm, mức trích 30%, số phải trích 30.000.000 đ.
+3. test.kttruong bấm "Ghi sổ trích lập / hoàn nhập". Mong đợi: một chứng từ dự phòng đã ghi sổ, trích thêm 30.000.000 đ; bấm ghi sổ lần nữa cho cùng ngày bị chặn.
+4. test.kttruong bấm "Xóa nợ không thu hồi được", chọn khách hàng trên, nhập 100.000.000 đ. Mong đợi: chứng từ xóa nợ nháp dùng 30.000.000 đ dự phòng, phần còn lại vào chi phí quản lý doanh nghiệp.
+5. Đăng nhập test.ketoan, mở chứng từ xóa nợ nháp ở Nghiệp vụ › Chứng từ, ghi sổ. Đăng nhập test.cfo mở Trích lập dự phòng: chỉ xem được, không có nút ghi sổ.

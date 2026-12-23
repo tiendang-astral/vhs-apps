@@ -1,12 +1,8 @@
 # Kiểm tra kế toán hằng tuần `KTKETOAN`
 
-> **Loại tài liệu:** Mô tả chức năng đang chạy · **Căn cứ:** mã nguồn `Timori-Quan-tri-tai-chinh/app/services/accreview.py`, `accweek.py`, `accstatus.py`, `invrisk.py`; `Timori-ke-toan-app/review.mjs` · **Cập nhật:** 21/12/2026
->
-> **Ký hiệu sơ đồ:** `["…"]` một bước công việc · `{"…"}` bước duyệt · khung = các bước thực hiện ở chức năng khác.
+> **Căn cứ:** mã nguồn `Timori-Quan-tri-tai-chinh/app/services/accreview.py`, `accweek.py`, `accstatus.py`, `invrisk.py`; `Timori-ke-toan-app/review.mjs` · **Cập nhật:** 22/12/2026
 
 **Mô tả:** Mỗi sáng thứ Sáu, TIMORI ONE tự lấy từ phần mềm kế toán kết quả kiểm tra công việc kế toán của từng công ty: các nhiệm vụ theo lịch ngày, tuần, tháng, quý, năm đã xong hay quá hạn; lỗi và cảnh báo số liệu; hoạt động của từng kế toán trong tuần; hóa đơn đầu vào và người bán có mã số thuế bất thường. Kết quả được chấm điểm 0–100, lưu lại để so sánh giữa các tuần. Cùng trang có thống kê công việc kế toán theo tuần, dải ba đèn tình trạng sổ sách, và phiếu thông báo lỗi để gửi người phụ trách khắc phục. Ngoài ra, khi duyệt một khoản thanh toán đối tác, phần mềm cảnh báo ngay nếu hóa đơn hoặc người bán có rủi ro.
-
-**Yêu cầu kỹ thuật:** Lịch mặc định 7:00 sáng thứ Sáu (giờ Việt Nam), đổi được trong cấu hình. Mỗi lần lấy kết quả chờ phần mềm kế toán tối đa 3 phút. Trang lưu và hiện 26 lần kiểm tra gần nhất; thống kê tuần hiện 8 tuần gần nhất. Cảnh báo hóa đơn khi duyệt chờ tối đa 12 giây và được giữ lại 5 phút.
 
 ---
 
@@ -28,23 +24,7 @@ flowchart TD
     G --> H(["Kết thúc, chờ lần kiểm tra tuần sau"])
 ```
 
-Kế toán làm việc hằng ngày ở phần mềm kế toán. Sáng thứ Sáu, TIMORI ONE tự lấy kết quả kiểm tra; nếu phần mềm kế toán không trả lời thì 30 phút sau thử lại. Chủ tịch, CFO, KSNB mở trang Kiểm tra kế toán để xem điểm, việc quá hạn, lỗi của từng công ty. Nếu lần thứ Sáu gần nhất chưa có kết quả (máy chủ tắt, mất điện, lịch bị tắt), trang báo rõ và có nút "Chạy bù" cho đúng ngày đó; ngoài ra có thể chọn chạy cho một ngày bất kỳ. Từ kết quả, Chủ tịch, CFO, KSNB tải phiếu thông báo lỗi dạng PDF cho một công ty hoặc tệp nén cho mọi công ty có lỗi, gửi người phụ trách. Kế toán sửa xong có thể xem ngay kết quả trên thẻ "Lỗi cần sửa" ở phần mềm kế toán, không phải chờ thứ Sáu tuần sau.
-
-**Các phần trên trang Kiểm tra kế toán**
-
-Trang gồm năm phần, mỗi phần có nguồn số liệu và lịch riêng:
-
-| Phần | Nội dung | Lịch | Mã |
-|---|---|---|---|
-| Kiểm tra định kỳ | Nhiệm vụ theo lịch, lỗi và cảnh báo số liệu, hoạt động trong tuần, điểm từng công ty | Sáng thứ Sáu, hoặc chạy tay, chạy bù | `accreview` |
-| Thống kê công việc tuần | Theo từng kế toán: chứng từ nhập, chứng từ ghi sổ, tồn chưa ghi sổ, sai sót hạch toán, sai sót nghiệp vụ; chứng từ KTTH lập thay | Tuần đã qua chốt sáng thứ Hai; tuần hiện tại xem trực tiếp | `accweek` |
-| Dải ba đèn | Sổ kế toán, Kiểm tra định kỳ, Sổ quỹ TIMORI ONE – xanh, vàng, đỏ | Tính mỗi lần mở trang | `accstatus` |
-| Hóa đơn đầu vào theo cổng thuế | Hóa đơn đầu vào, người bán không hoạt động tại địa chỉ đã đăng ký hoặc ngừng hoạt động | Theo lần kiểm tra định kỳ | `einvoice` |
-| Phiếu thông báo lỗi | PDF theo công ty, kèm hạn khắc phục và ghi chú | Khi tải | `issuepdf` |
-
 ## 2. Sơ đồ trạng thái
-
-Sơ đồ thể hiện tình trạng của lần kiểm tra theo lịch gần nhất, phần mềm tính lại mỗi khi mở trang từ lịch sử các lần chạy.
 
 ```mermaid
 stateDiagram-v2
@@ -59,22 +39,35 @@ stateDiagram-v2
     ok --> [*]
 ```
 
-Mỗi lần chạy (tự động, chạy tay, chạy bù) đều được lưu kèm lý do và người chạy, kể cả lần lỗi. Lịch tự động chỉ chạy vào đúng thứ Sáu; nếu qua hết ngày thứ Sáu mà vẫn chưa có kết quả thì phải chạy bù bằng tay.
+**Ghi chú**
 
-| Trạng thái | Ý nghĩa | Mã |
-|---|---|---|
-| Chưa có kết quả | Đã qua giờ kiểm tra nhưng chưa có lần chạy nào; trang ghi rõ lý do (lịch tắt, máy chủ không chạy vào giờ đó) | `missed` |
-| Lỗi | Đã chạy nhưng phần mềm kế toán không trả lời hoặc báo lỗi; trang hiện nội dung lỗi | `failed` |
-| Đã có kết quả | Có ít nhất một lần chạy thành công cho ngày đó | `ok` |
+- Sơ đồ là tình trạng của lần kiểm tra theo lịch gần nhất, tính lại mỗi khi mở trang từ lịch sử các lần chạy.
+- Qua hết ngày thứ Sáu mà vẫn chưa có kết quả thì phải chạy bù bằng tay (R2).
+
+| Trạng thái | Ý nghĩa | Mã | Mã thao tác dẫn tới |
+|---|---|---|---|
+| Chưa có kết quả | Đã qua giờ kiểm tra nhưng chưa có lần chạy nào; trang ghi rõ lý do (lịch tắt, máy chủ không chạy vào giờ đó) | `missed` | `slot_status()` (chưa có lần chạy) |
+| Lỗi | Đã chạy nhưng phần mềm kế toán không trả lời hoặc báo lỗi; trang hiện nội dung lỗi | `failed` | `run()` lỗi |
+| Đã có kết quả | Có ít nhất một lần chạy thành công cho ngày đó | `ok` | `run()` (lịch `_tick()`, chạy tay, chạy bù) |
 
 ## 3. Input & Output
+
+**Các phần trên trang Kiểm tra kế toán** – mỗi phần có nguồn số liệu và lịch riêng:
+
+| Phần | Nội dung | Lịch | Mã |
+|---|---|---|---|
+| Kiểm tra định kỳ | Nhiệm vụ theo lịch, lỗi và cảnh báo số liệu, hoạt động trong tuần, điểm từng công ty | Sáng thứ Sáu, hoặc chạy tay, chạy bù | `accreview` |
+| Thống kê công việc tuần | Theo từng kế toán: chứng từ nhập, chứng từ ghi sổ, tồn chưa ghi sổ, sai sót hạch toán, sai sót nghiệp vụ; chứng từ KTTH (kế toán phụ trách công ty) lập thay, tức tự lập hoặc nhận xử lý thay khi kế toán viên vắng | Tuần đã qua chốt sáng thứ Hai; tuần hiện tại xem trực tiếp | `accweek` · `proxy_week()` |
+| Dải ba đèn | Sổ kế toán, Kiểm tra định kỳ, Sổ quỹ TIMORI ONE – xanh, vàng, đỏ | Tính mỗi lần mở trang | `accstatus` |
+| Hóa đơn đầu vào theo cổng thuế | Hóa đơn đầu vào, người bán không hoạt động tại địa chỉ đã đăng ký hoặc ngừng hoạt động | Theo lần kiểm tra định kỳ | `einvoice` |
+| Phiếu thông báo lỗi | PDF theo công ty, kèm hạn khắc phục và ghi chú | Khi tải | `issuepdf` |
 
 **Input** – thông tin người dùng chọn khi chạy kiểm tra bằng tay:
 
 | Trường | Bắt buộc | Ràng buộc | Mã |
 |---|---|---|---|
-| Ngày kiểm tra | Không | Mặc định hôm nay. Không được ở tương lai, không trước năm 2020. Khi bấm Chạy bù, phần mềm tự lấy ngày thứ Sáu bị bỏ lỡ | `as_of` |
-| Chạy bù | Không | Đánh dấu lần chạy là chạy bù cho ngày thứ Sáu gần nhất | `catch_up` |
+| Ngày kiểm tra | Không | Mặc định hôm nay; chọn được một ngày bất kỳ. Không được ở tương lai, không trước năm 2020. Khi bấm Chạy bù, phần mềm tự lấy ngày thứ Sáu bị bỏ lỡ | `as_of` |
+| Chạy bù | Không | Đánh dấu lần chạy là chạy bù cho ngày thứ Sáu gần nhất mà lịch tự động đã bỏ lỡ | `catch_up` |
 | Tuần xem thống kê | Không | Mặc định tuần hiện tại; phần mềm lùi về thứ Hai của tuần đã chọn; không chọn tuần chưa tới | `week` |
 | Hạn khắc phục, ghi chú trên phiếu lỗi | Không | Ghi chú tối đa 500 ký tự | `deadline` · `note` |
 
@@ -99,54 +92,44 @@ Nhiệm vụ không phát sinh (chưa có tài sản, không có kho, không có
 
 | Kết quả | Khi nào | Gửi cho ai / lưu ở đâu | Mã |
 |---|---|---|---|
-| Kết quả kiểm tra từng công ty | Mỗi lần chạy | Lưu trên TIMORI ONE; trang hiện lần thành công gần nhất hoặc lần được chọn trong lịch sử | `acc_reviews` |
+| Kết quả kiểm tra từng công ty | Mỗi lần chạy | Lưu trên TIMORI ONE; trang hiện lần thành công gần nhất hoặc lần được chọn trong lịch sử 26 lần gần nhất | `acc_reviews` |
 | Điểm công ty | Mỗi lần chạy | 100 trừ tối đa 40 điểm cho lỗi (8 điểm một lỗi), tối đa 20 điểm cho cảnh báo (2 điểm một cảnh báo), tối đa 40 điểm cho việc quá hạn (10 điểm một việc). Công ty chưa có chứng từ hoặc đang tạm ngừng kinh doanh không chấm | `score` |
-| Bản chốt thống kê tuần | Từ 6:00 sáng thứ Hai cho tuần vừa qua, hoặc khi có người xem một tuần cũ chưa chốt | Lưu trên TIMORI ONE, dùng để vẽ xu hướng 8 tuần | `acc_weeks` |
-| Dải ba đèn | Khi mở trang | Đèn Sổ kế toán đỏ khi còn sai sót hoặc có chứng từ nháp quá 7 ngày; đèn Kiểm tra định kỳ đỏ khi điểm bình quân dưới 60 hoặc có việc quá hạn, vàng khi dưới 80; đèn Sổ quỹ đỏ khi sổ quỹ lệch sổ cái | `lights` |
-| Phiếu thông báo lỗi | Khi tải | PDF một công ty hoặc tệp nén mọi công ty có lỗi; người tải gửi người phụ trách | `issues_pdf` |
-| Thẻ "Lỗi cần sửa" | Khi kế toán mở màn hình Tổng quan ở phần mềm kế toán | Tính trực tiếp trên sổ hiện tại cho các công ty người đó được giao; giữ lại 3 phút | `todo()` |
-| Cảnh báo hóa đơn, người bán khi duyệt chi | Khi mở hoặc duyệt một phiếu Thanh toán đối tác đang chờ; trong hộp "Việc chờ tôi duyệt" | Hiện trên màn hình chứng từ và bên cạnh chứng từ trong hộp duyệt | `invoice_risk` |
+| Bản chốt thống kê tuần | Từ 6:00 sáng thứ Hai cho tuần vừa qua, hoặc khi có người xem một tuần cũ chưa chốt | Lưu trên TIMORI ONE, dùng để vẽ xu hướng 8 tuần | `acc_weeks` · `snapshot()` |
+| Dải ba đèn | Khi mở trang | Đèn Sổ kế toán đỏ khi còn sai sót hoặc có chứng từ nháp quá 7 ngày, vàng khi còn chứng từ chưa ghi sổ; đèn Kiểm tra định kỳ đỏ khi điểm bình quân dưới 60 hoặc có việc quá hạn, vàng khi dưới 80; đèn Sổ quỹ đỏ khi sổ quỹ lệch sổ cái, vàng khi còn dòng sao kê ngân hàng chưa khớp hoặc tài khoản chênh sao kê | `lights` |
+| Phiếu thông báo lỗi | Khi tải | PDF một công ty hoặc tệp nén mọi công ty có lỗi, chung phiếu với lỗi của Theo dõi luồng duyệt và Khoản vay; người tải gửi người phụ trách | `issues_pdf` |
+| Thẻ "Lỗi cần sửa" | Khi kế toán mở màn hình Tổng quan ở phần mềm kế toán | Tính trực tiếp trên sổ hiện tại cho các công ty người đó được giao, kế toán sửa xong xem lại ngay; giữ lại 3 phút | `todo()` |
+| Cảnh báo hóa đơn, người bán khi duyệt chi | Khi mở hoặc duyệt một phiếu Thanh toán đối tác đang chờ; trong hộp "Việc chờ tôi duyệt" | Hiện trên màn hình chứng từ và bên cạnh chứng từ trong hộp duyệt; kết quả được giữ lại 5 phút | `invoice_risk` |
 
 ## 4. Quy tắc & Edge case
 
-*R là quy tắc luôn phải đúng. E là tình huống đặc biệt và cách phần mềm xử lý. Dấu ⚠ đánh dấu chỗ phần mềm hiện chưa làm đúng. Khi góp ý, vui lòng ghi kèm mã (ví dụ "sửa R5").*
-
 **Quy tắc**
 
-- **R1** Tại một thời điểm chỉ có một lần kiểm tra được chạy.
-- **R2** Lịch tự động chỉ chạy một lần thành công cho mỗi thứ Sáu; nếu hôm đó đã có lần chạy tay hoặc chạy bù thành công thì lịch không chạy nữa.
-- **R3** Lần chạy bị lỗi cũng được lưu, kèm nội dung lỗi; lịch tự động thử lại sau 30 phút.
-- **R4** Không chạy kiểm tra cho ngày trong tương lai.
-- **R5** Chỉ Chủ tịch, CFO, KSNB được chạy kiểm tra và tải phiếu thông báo lỗi.
-- **R6** Mỗi người chỉ thấy số liệu của các công ty trong phạm vi mình; KTTH và kế toán viên không thấy điểm, số lỗi của công ty ngoài phạm vi, kể cả trong lịch sử.
-- **R7** Chứng từ bị trả lại trong luồng duyệt TIMORI ONE không tính là sai sót của kế toán.
-- **R8** Chứng từ đã ghi sổ mà phải bỏ ghi sổ hoặc hủy để sửa lại được tính một lần sai sót nghiệp vụ cho người lập.
-- **R9** Sai sót trên chứng từ đã ghi sổ được gắn người chịu trách nhiệm theo khâu: chưa khóa sổ thì kế toán viên; tháng đã khóa sổ thì thêm người khóa sổ; kỳ đã chốt báo cáo tài chính thì thêm người lập và người duyệt báo cáo.
-- **R10** Tuần đã qua được chốt một lần và giữ nguyên số liệu đã chốt; tuần hiện tại luôn xem trực tiếp.
-- **R11** Công ty tạm ngừng kinh doanh trọn tháng, quý hoặc năm thì nhiệm vụ nộp tờ khai của kỳ đó là "Không áp dụng"; ngừng không trọn kỳ vẫn phải nộp.
-- **R12** Khi duyệt phiếu Thanh toán đối tác có cảnh báo đỏ về hóa đơn hoặc người bán, người duyệt phải ghi lý do vẫn chi (ít nhất 10 ký tự) hoặc trả lại; lý do được ghi vào nhật ký chứng từ.
-- **R13** Bước Ngân quỹ xác nhận đã chi không bị chặn bởi cảnh báo hóa đơn.
+- **R1** Phần mềm kế toán tính toàn bộ nhiệm vụ, lỗi, điểm, thống kê tuần và cảnh báo hóa đơn. TIMORI ONE chỉ lấy về, lưu và hiển thị.
+- **R2** Lịch tự động chạy lúc 7:00 sáng thứ Sáu (giờ Việt Nam, đổi được), chỉ vào đúng thứ Sáu.
+  - Mỗi thứ Sáu chỉ cần một lần thành công. Hôm đó đã có lần chạy tay hoặc chạy bù thành công thì lịch không chạy nữa.
+  - Qua hết thứ Sáu mà chưa có kết quả thì phải chạy bù bằng tay.
+- **R3** Mỗi lần chạy (tự động, chạy tay, chạy bù) đều được lưu kèm lý do và người chạy, kể cả lần lỗi. Phần mềm kế toán không trả lời trong 3 phút hoặc báo lỗi thì lần chạy là lỗi; lịch tự động thử lại sau 30 phút.
+- **R4** Tại một thời điểm chỉ có một lần kiểm tra được chạy. Người bấm sau được báo "Đang có một lần kiểm tra chạy – chờ vài phút".
+- **R5** Mỗi người chỉ thấy số liệu của các công ty trong phạm vi mình, kể cả trong lịch sử các lần kiểm tra. Phần được xem theo từng vai trò ghi ở mục Phân quyền.
+- **R6** Sai sót gồm hai loại: sai sót hạch toán (lỗi ghi sổ như sai tài khoản, sai số dư, phát hiện qua "Kiểm tra số liệu") và sai sót nghiệp vụ (lỗi về chứng từ gốc, hóa đơn, hợp đồng, bảo hiểm, thuế…).
+  - Chứng từ bị trả lại trong luồng duyệt TIMORI ONE không tính là sai sót của kế toán.
+  - Chứng từ đã ghi sổ mà phải bỏ ghi sổ hoặc hủy để sửa lại được tính một lần sai sót nghiệp vụ cho người lập.
+- **R7** Sai sót trên chứng từ đã ghi sổ được gắn người chịu trách nhiệm theo khâu: chưa khóa sổ thì kế toán viên; tháng đã khóa sổ thì thêm người khóa sổ; kỳ đã chốt báo cáo tài chính thì thêm người lập và người duyệt báo cáo.
+- **R8** Tuần đã qua được chốt một lần và giữ nguyên số liệu đã chốt; tuần hiện tại luôn xem trực tiếp.
+- **R9** Công ty tạm ngừng kinh doanh trọn tháng, quý hoặc năm thì nhiệm vụ nộp tờ khai của kỳ đó là "Không áp dụng"; ngừng không trọn kỳ vẫn phải nộp.
+- **R10** Cảnh báo đỏ là cảnh báo mức "Lỗi" về hóa đơn hoặc người bán (ví dụ người bán không hoạt động tại địa chỉ đã đăng ký, hóa đơn đã hủy, chi vượt giá trị hợp đồng).
+  - Duyệt phiếu Thanh toán đối tác có cảnh báo đỏ thì phải ghi lý do vẫn chi (ít nhất 10 ký tự) hoặc trả lại. Thiếu lý do thì không duyệt được, phần mềm liệt kê các cảnh báo đỏ.
+  - Lý do được ghi vào nhật ký chứng từ.
+  - Bước Ngân quỹ xác nhận đã chi không bị chặn bởi cảnh báo hóa đơn.
 
 **Edge case**
 
-*Lịch và chạy tay*
-
 - **E1** Máy chủ tắt hoặc khởi động lại đúng sáng thứ Sáu → trang báo "Chưa có kết quả" kèm lý do và nút Chạy bù cho đúng ngày đó.
-- **E2** Hai người cùng bấm chạy một lúc → người bấm sau được báo "Đang có một lần kiểm tra chạy – chờ vài phút" (R1).
-- **E3** Phần mềm kế toán chưa kết nối → không chạy được, trang ghi rõ chưa kết nối; thống kê tuần vẫn hiện phần chứng từ KTTH lập thay.
-- **E4** Chạy tay cho một ngày trong quá khứ → phải phản ánh sổ sách tại ngày đó. ⚠ Hiện một số mục (chứng từ nháp, đồng bộ TIMORI ONE, đã khóa sổ hay chưa) lấy theo tình trạng hiện tại, nên chạy lại cho ngày cũ không cho đúng kết quả của ngày đó.
-- **E5** Một tuần cũ chưa được chốt (máy chủ tắt cả sáng thứ Hai và các ngày sau) → phần mềm chốt khi có người xem. ⚠ Hiện bản chốt muộn lấy số liệu tại lúc chốt, nên chứng từ nháp, sai sót đã sửa sau tuần đó làm số liệu khác với cuối tuần thật.
-
-*Phạm vi xem*
-
-- **E6** Giám đốc nhóm mở trang → chỉ thấy phần hóa đơn đầu vào theo cổng thuế của các công ty mình phụ trách, không thấy điểm, lỗi, nhiệm vụ (R6).
-- **E7** Kế toán viên, KTTH mở trang → thấy đủ nội dung nhưng chỉ của công ty mình phụ trách; không chạy kiểm tra, không tải phiếu lỗi (R5, R6).
-
-*Cảnh báo hóa đơn khi duyệt chi*
-
-- **E8** Phần mềm kế toán không trả lời khi duyệt → không chặn việc duyệt, màn hình ghi "chưa kiểm tra được".
-- **E9** Cảnh báo đỏ mà người duyệt không ghi lý do hoặc ghi dưới 10 ký tự → phần mềm chặn, liệt kê các cảnh báo đỏ (R12).
-- **E10** Hộp "Việc chờ tôi duyệt" có rất nhiều phiếu Thanh toán đối tác → mọi phiếu phải có mức cảnh báo. ⚠ Hiện mỗi lần mở hộp chỉ hỏi tối đa 60 phiếu chưa có kết quả; phiếu còn lại chưa hiện mức cảnh báo cho đến lần mở sau.
+- **E2** Phần mềm kế toán chưa kết nối → không chạy được, trang ghi rõ chưa kết nối; thống kê tuần vẫn hiện phần chứng từ KTTH lập thay.
+- **E3** Chạy tay cho một ngày trong quá khứ → phải phản ánh sổ sách tại ngày đó. ⚠ Hiện chứng từ nháp, đồng bộ TIMORI ONE, đã khóa sổ hay chưa lấy theo tình trạng hiện tại, nên kết quả không đúng với ngày đó.
+- **E4** Một tuần cũ chưa được chốt (máy chủ tắt cả sáng thứ Hai và các ngày sau) → phần mềm chốt khi có người xem. ⚠ Hiện bản chốt muộn lấy số liệu lúc chốt, nên chứng từ nháp, sai sót đã sửa sau tuần đó làm số liệu khác với cuối tuần thật.
+- **E5** Phần mềm kế toán không trả lời trong 12 giây khi duyệt chi → không chặn việc duyệt, màn hình ghi "chưa kiểm tra được".
+- **E6** Hộp "Việc chờ tôi duyệt" có rất nhiều phiếu Thanh toán đối tác → mọi phiếu phải có mức cảnh báo. ⚠ Hiện mỗi lần mở hộp chỉ kiểm tối đa 60 phiếu chưa có kết quả; phiếu còn lại chờ lần mở sau.
 
 ## 5. Phân quyền
 
@@ -162,26 +145,37 @@ Nhiệm vụ không phát sinh (chưa có tài sản, không có kho, không có
 
 Đèn Sổ quỹ TIMORI ONE chỉ hiện cho Chủ tịch, CFO, KSNB.
 
-## 6. Thuật ngữ
+## 6. Trang chức năng
 
-| Thuật ngữ | Nghĩa | Mã |
-|---|---|---|
-| Chặn | Phần mềm không cho thực hiện tiếp và hiện rõ lý do | API trả lỗi 4xx kèm lý do; không chỉ ẩn nút |
-| Chạy bù | Chạy kiểm tra bằng tay cho đúng ngày thứ Sáu mà lịch tự động đã bỏ lỡ | `catch_up` |
-| Chốt tuần | Lưu lại số liệu của một tuần đã qua để xem lịch sử và so sánh | `snapshot()` |
-| Sai sót hạch toán | Lỗi ghi sổ (sai tài khoản, sai số dư…) phát hiện qua "Kiểm tra số liệu" | `ht` |
-| Sai sót nghiệp vụ | Lỗi về chứng từ gốc, hóa đơn, hợp đồng, bảo hiểm, thuế… hoặc phải bỏ ghi sổ, hủy để sửa | `nv` |
-| KTTH | Kế toán phụ trách công ty | `chief_accountant` |
-| Lập thay | KTTH tự lập chứng từ hoặc nhận xử lý thay khi kế toán viên vắng | `proxy_week()` |
-| Cảnh báo đỏ | Cảnh báo mức "Lỗi" về hóa đơn hoặc người bán, ví dụ người bán không hoạt động tại địa chỉ đã đăng ký, hóa đơn đã hủy, chi vượt giá trị hợp đồng | `level='Lỗi'` |
-
-## 7. Chức năng liên quan
-
-| Chức năng | Liên quan thế nào |
+| Trang | Chức năng |
 |---|---|
-| Phần mềm kế toán | Tính toàn bộ nhiệm vụ, lỗi, điểm, thống kê tuần và cảnh báo hóa đơn; TIMORI ONE chỉ lấy về, lưu và hiển thị |
-| Chứng từ thu chi | Nguồn của chứng từ đã duyệt chờ hạch toán và chứng từ KTTH lập thay; nơi hiện cảnh báo hóa đơn khi duyệt Thanh toán đối tác |
-| Đối chiếu sao kê ngân hàng | Cung cấp số dòng sao kê chưa khớp cho đèn Sổ quỹ TIMORI ONE |
-| Tạm ngừng kinh doanh | Công ty đang tạm ngừng không chấm điểm; kỳ ngừng trọn không phải nộp tờ khai |
-| Đánh giá hiệu quả | Dùng các lần bỏ ghi sổ, hủy sau ghi sổ ở phần mềm kế toán để tính điểm lỗi cho người lập |
-| Theo dõi luồng duyệt, Khoản vay | Cùng xuất chung phiếu thông báo lỗi theo công ty |
+| **Tổng quan** | |
+| ├ Kiểm tra kế toán › tab Kiểm tra định kỳ (thứ Sáu) | Xem điểm, việc quá hạn, lỗi; chạy kiểm tra, chạy bù, tải phiếu thông báo lỗi. Giám đốc thấy tab này với tên "Hóa đơn cổng thuế · người bán rủi ro" |
+| ├ Kiểm tra kế toán › tab Công việc theo tuần | Xem thống kê công việc từng kế toán |
+| └ Kiểm tra kế toán › tab Sổ quỹ TIMORI ONE | Xem đối chiếu sổ quỹ với sổ cái, dải ba đèn |
+| **Tổng quan (phần mềm Kế toán)** | |
+| └ Tổng quan Group › thẻ Lỗi cần sửa | Xem lỗi, kiểm tra lại |
+
+## 7. Tài khoản kiểm thử
+
+Mỗi người tham gia luồng cần một tài khoản có vai trò dưới đây. Tài khoản test và mật khẩu chung: [TAI-KHOAN-TEST.md](../TAI-KHOAN-TEST.md).
+
+| Người trong luồng | Vai trò cần có | Điều kiện thêm | Tài khoản test |
+|---|---|---|---|
+| Người chạy kiểm tra, chạy bù, tải phiếu lỗi | Chủ tịch, CFO, Kiểm soát nội bộ | – | test.chutich · test.cfo · test.ksnb |
+| Kế toán trưởng nhóm (xem mọi công ty) | Kế toán trưởng nhóm | – | test.kttruong |
+| KTTH (xem công ty mình) | KTTH – Phụ trách kế toán | Được giao công ty VHS | test.ktth |
+| Kế toán viên (xem công ty mình) | Nhân viên kế toán | Được giao VHS; có quyền Kế toán viên (ghi sổ) ở phần mềm Kế toán | test.ketoan |
+| Giám đốc (chỉ xem hóa đơn cổng thuế, thống kê tuần) | Giám đốc khối (màn hình phân quyền ghi "Giám đốc nhóm") | Được giao VHS | test.giamdoc |
+| Kế toán sửa lỗi ở phần mềm Kế toán | Kế toán viên hoặc Kế toán trưởng ở phần mềm Kế toán | Được giao VHS ở phần mềm Kế toán | test.ketoan · test.ktth |
+| Người duyệt phiếu Thanh toán đối tác có cảnh báo đỏ | Người duyệt chi theo tuyến (KTTH, Kế toán trưởng nhóm, CFO…) | Đến lượt mình trên phiếu | test.ktth |
+| Người không được xem (thử chặn) | Ngân quỹ, Quản trị hệ thống | – | test.nganquy · test.it |
+
+**Kịch bản thử nhanh:**
+
+1. **Chuẩn bị:** phần mềm Kế toán local ([localhost:10086](http://localhost:10086)) đang chạy và đã kết nối với TIMORI ONE; công ty VHS có chứng từ ở phần mềm Kế toán (công ty chưa có chứng từ thì không được chấm điểm).
+2. Đăng nhập test.ksnb → Tổng quan › Kiểm tra kế toán › tab Kiểm tra định kỳ (thứ Sáu) → chạy kiểm tra cho hôm nay; nếu trang báo thứ Sáu gần nhất "Chưa có kết quả" thì bấm Chạy bù. Mong đợi: có điểm, việc quá hạn, lỗi của từng công ty; lần chạy được lưu kèm người chạy.
+3. test.ksnb tải phiếu thông báo lỗi PDF của VHS. Mong đợi: phiếu có danh sách lỗi, hạn khắc phục và ghi chú.
+4. Đăng nhập test.ketoan ở phần mềm Kế toán → Tổng quan › Tổng quan Group → thẻ "Lỗi cần sửa" → mở chứng từ lỗi, sửa, bấm "Kiểm tra lại". Mong đợi: lỗi đã sửa biến mất khỏi thẻ.
+5. Thử phạm vi xem: test.ktth thấy kết quả của VHS nhưng không có nút chạy, không tải được phiếu lỗi; test.giamdoc chỉ thấy tab "Hóa đơn cổng thuế · người bán rủi ro" và "Công việc theo tuần"; test.nganquy không có mục Kiểm tra kế toán trên menu.
+6. test.kttruong → tab Công việc theo tuần → xem tuần hiện tại và tuần trước. Mong đợi: tuần trước là số liệu đã chốt, tuần hiện tại là số liệu trực tiếp.

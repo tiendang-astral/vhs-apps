@@ -1,12 +1,8 @@
 # Nghỉ việc & bàn giao `NGHIVIEC`
 
-> **Loại tài liệu:** Mô tả chức năng đang chạy · **Căn cứ:** Quy định Chủ tịch ngày 14/12/2026; mã nguồn `Timori-Quan-tri-tai-chinh/app/services/offboard.py` (ghi nghỉ việc trực tiếp: `app/services/hrmaster.py`) · **Cập nhật:** 21/12/2026
->
-> **Ký hiệu sơ đồ:** `["…"]` một bước công việc · `{"…"}` bước duyệt · khung = các bước thực hiện ở chức năng khác.
+> **Căn cứ:** Quy định Chủ tịch ngày 14/12/2026; mã nguồn `Timori-Quan-tri-tai-chinh/app/services/offboard.py` (ghi nghỉ việc trực tiếp: `app/services/hrmaster.py`) · **Cập nhật:** 22/12/2026
 
 **Mô tả:** Nhân viên nộp đơn xin nghỉ việc trên phần mềm, kèm bản đơn viết tay đã ký và bảng kê khai phần mềm tự lập (tạm ứng còn nợ, thiết bị đang giữ, việc đang dở, phép còn lại). Trưởng bộ phận đồng ý và phân công người nhận bàn giao; HCNS thu hồi thiết bị và xác nhận đủ hồ sơ; Giám đốc phê duyệt. Hết ngày làm việc cuối, phần mềm tự khóa tài khoản, chuyển việc cho người nhận, xếp lại cấp dưới và chấm dứt hợp đồng lao động. Trường hợp không có đơn (sa thải, hết hạn hợp đồng…), HCNS ghi nghỉ việc trực tiếp và cũng phải chọn người nhận bàn giao.
-
-**Yêu cầu kỹ thuật:** Tệp đơn đã ký tối đa 10 MB. Số liệu công nợ lấy từ phần mềm kế toán được nhớ tạm 60 giây. Chưa có số liệu về khối lượng đơn.
 
 ---
 
@@ -14,48 +10,19 @@
 
 ```mermaid
 flowchart TD
-    A["Nhân viên nộp đơn kèm bản đã ký"] --> B{"Trưởng bộ phận đồng ý, phân công bàn giao"}
+    A["Nhân viên nộp đơn kèm bản đã ký"] --> B{"Trưởng bộ phận"}
     B -- "Không đồng ý" --> X(["Kết thúc"])
-    B -- "Đồng ý" --> C
+    B -- "Đồng ý, phân công bàn giao" --> C
     subgraph K["Kho thiết bị"]
         C["HCNS thu hồi thiết bị"]
     end
-    C --> D{"HCNS xác nhận đủ hồ sơ"}
-    D --> E{"Giám đốc phê duyệt"}
+    C --> D{"HCNS rà hồ sơ"}
+    D -- "Xác nhận đủ hồ sơ" --> E{"Giám đốc"}
     E -- "Không đồng ý" --> X
     E -- "Phê duyệt" --> F["Nhân viên làm việc đến hết ngày cuối"]
     F --> G(["Kết thúc"])
     H["HCNS ghi nghỉ việc trực tiếp"] --> F
 ```
-
-Trước khi nộp, nhân viên tải mẫu đơn đã điền sẵn thông tin và bảng kê khai, in ra, viết tay lý do, ký rồi chụp hoặc scan đính kèm. Đơn tới Trưởng bộ phận. Trưởng bộ phận đồng ý, chọn người nhận các việc còn dở, người theo dõi các việc nhân viên đã giao cho người khác, người thay vị trí quản lý (nếu nhân viên là trưởng phòng hoặc có cấp dưới), và ghi các khoản chi phí cần thanh toán hay thu hồi. Sau đó HCNS thu hồi thiết bị ở Kho thiết bị, rà năm mục hồ sơ (bảng dưới) và xác nhận để trình Giám đốc. Giám đốc phê duyệt thì phần mềm ghi ngày nghỉ việc. Hết ngày làm việc cuối, phần mềm tự thực hiện bàn giao. Trưởng bộ phận và Giám đốc có thể không đồng ý (phải ghi lý do); nhân viên có thể rút đơn khi đơn chưa được phê duyệt.
-
-HCNS cũng có thể ghi nghỉ việc trực tiếp mà không cần đơn. Khi đó phần mềm liệt kê những thứ còn treo và bắt chọn người nhận bàn giao. Nếu người ghi là nhân viên HCNS, khai báo phải được Trưởng phòng HCNS duyệt mới có hiệu lực; Trưởng phòng HCNS và Chủ tịch ghi là có hiệu lực ngay. Đơn xin nghỉ việc đang mở của người đó (nếu có) được đóng lại.
-
-**Tuyến duyệt**
-
-Người giữ từng bước phụ thuộc vào người xin nghỉ:
-
-| Bước | Người xử lý | Mã |
-|---|---|---|
-| Trưởng bộ phận | Cấp trên trực tiếp trên phần mềm (không tính Chủ tịch). Chưa có thì: nhân viên HCNS → Trưởng phòng HCNS; người khác (trừ Giám đốc khối, KTTH, Kế toán trưởng nhóm) → Giám đốc khối của công ty; không có ai → Chủ tịch | `mgr` |
-| HCNS xác nhận hồ sơ | Nhân viên HCNS phụ trách công ty của người xin nghỉ và Trưởng phòng HCNS. Người xin nghỉ là Trưởng phòng HCNS và không có ai khác thì mọi nhân viên HCNS; không có ai → Chủ tịch | `handover` |
-| Giám đốc phê duyệt | Giám đốc khối của công ty. Người xin nghỉ là Giám đốc khối, KTTH hoặc Kế toán trưởng nhóm, hoặc công ty chưa có Giám đốc khối → Chủ tịch | `dir` |
-
-- Chủ tịch chỉ xử lý đơn khi chính mình là người giữ bước; Chủ tịch không duyệt thay khi công ty đã có Giám đốc khối.
-- Chủ tịch không nộp đơn xin nghỉ việc trên phần mềm.
-
-**Hồ sơ HCNS rà trước khi trình Giám đốc**
-
-HCNS chỉ xác nhận được khi cả năm mục dưới đều đạt:
-
-| Mục | Đạt khi | Mã |
-|---|---|---|
-| Đơn xin nghỉ việc | Có bản đơn đã ký đính kèm và Trưởng bộ phận đã đồng ý | `don` |
-| Biên bản bàn giao công việc | Trưởng bộ phận đã lập kế hoạch bàn giao | `congviec` |
-| Biên bản thanh toán công nợ tạm ứng | Không còn tạm ứng chưa quyết toán, hoặc HCNS đã ghi cách xử lý (đã thu hồi, trừ vào kỳ lương cuối…) | `tamung` |
-| Chi phí cần thanh toán | Trưởng bộ phận đã ghi các khoản cần thanh toán / thu hồi | `chiphi` |
-| Biên bản bàn giao thiết bị, công cụ | Người xin nghỉ không còn giữ thiết bị nào của Kho thiết bị | `congcu` |
 
 ## 2. Sơ đồ trạng thái
 
@@ -79,16 +46,21 @@ stateDiagram-v2
     withdrawn --> [*]
 ```
 
-Nhân viên rút đơn được ở cả ba trạng thái đang chờ. Ở bước HCNS xác nhận không có thao tác "không đồng ý": hồ sơ thiếu thì HCNS chờ bổ sung. Khi HCNS ghi nghỉ việc trực tiếp trong lúc đơn đang mở, đơn chuyển sang Đã phê duyệt nghỉ việc. Đơn đã đóng không mở lại được; muốn đổi ngày nghỉ thì rút đơn và nộp đơn mới.
+**Ghi chú**
 
-| Trạng thái | Ý nghĩa | Mã |
-|---|---|---|
-| Chờ Trưởng bộ phận | Đơn vừa nộp, chờ Trưởng bộ phận đồng ý và phân công bàn giao | `mgr` |
-| Đang bàn giao – chờ HCNS xác nhận | Nhân viên đang bàn giao, trả thiết bị, hoàn tạm ứng; HCNS rà hồ sơ | `handover` |
-| Chờ Giám đốc phê duyệt | HCNS đã xác nhận đủ hồ sơ | `dir` |
-| Đã phê duyệt nghỉ việc | Phần mềm đã ghi ngày làm việc cuối; hết ngày đó tài khoản bị khóa và việc được bàn giao | `done` |
-| Không đồng ý | Trưởng bộ phận hoặc Giám đốc không đồng ý, có ghi lý do | `rejected` |
-| Đã rút đơn | Nhân viên đã rút đơn | `withdrawn` |
+- Nhân viên rút đơn được ở cả ba trạng thái đang chờ.
+- Bước HCNS xác nhận không có "Không đồng ý": hồ sơ thiếu thì HCNS chờ bổ sung.
+- HCNS ghi nghỉ việc trực tiếp trong lúc đơn đang mở → đơn chuyển Đã phê duyệt nghỉ việc.
+- Đơn đã đóng không mở lại được; muốn đổi ngày nghỉ thì rút đơn và nộp đơn mới.
+
+| Trạng thái | Ý nghĩa | Mã | Mã thao tác dẫn tới |
+|---|---|---|---|
+| Chờ Trưởng bộ phận | Đơn vừa nộp, chờ Trưởng bộ phận đồng ý và phân công bàn giao | `mgr` | `resign_create()` |
+| Đang bàn giao – chờ HCNS xác nhận | Nhân viên đang bàn giao, trả thiết bị, hoàn tạm ứng; HCNS rà hồ sơ | `handover` | `approve` |
+| Chờ Giám đốc phê duyệt | HCNS đã xác nhận đủ hồ sơ | `dir` | `confirm` |
+| Đã phê duyệt nghỉ việc | Phần mềm đã ghi ngày làm việc cuối; hết ngày đó tài khoản bị khóa và việc được bàn giao | `done` | `decide` · `close_request()` (HCNS ghi nghỉ việc trực tiếp) |
+| Không đồng ý | Trưởng bộ phận hoặc Giám đốc không đồng ý, có ghi lý do | `rejected` | `reject` |
+| Đã rút đơn | Nhân viên đã rút đơn | `withdrawn` | `withdraw` |
 
 ## 3. Input & Output
 
@@ -117,60 +89,69 @@ Nhân viên rút đơn được ở cả ba trạng thái đang chờ. Ở bư�
 | Danh sách thiết bị phải thu hồi | Khi Trưởng bộ phận đồng ý và khi Giám đốc phê duyệt | HCNS, Trưởng bộ phận, Giám đốc khối và Kế toán trưởng của công ty | `equipment.on_resign()` |
 | Ngày nghỉ việc trên hồ sơ | Khi Giám đốc phê duyệt hoặc HCNS ghi trực tiếp | Hồ sơ nhân sự (ngày làm việc cuối, lý do, kế hoạch bàn giao); gửi sang phần mềm kế toán trong danh sách nhân sự | `end_date` |
 | Khóa tài khoản | Từ ngày sau ngày làm việc cuối | Tài khoản bị khóa, mọi phiên đăng nhập bị đăng xuất | `sweep()` |
-| Bàn giao tự động | Từ ngày sau ngày làm việc cuối | Xem R10; mỗi người nhận được một thông báo liệt kê việc mình nhận | `apply_one()` |
+| Bàn giao tự động | Từ ngày sau ngày làm việc cuối | Xem R9; mỗi người nhận được một thông báo liệt kê việc mình nhận | `apply_one()` |
 | Lịch sử | Mỗi thao tác | Lịch sử đơn và lịch sử hồ sơ nhân sự, công việc, phòng ban, hợp đồng | `log()` |
 
 ## 4. Quy tắc & Edge case
 
-*R là quy tắc luôn phải đúng. E là tình huống đặc biệt và cách phần mềm xử lý. Dấu ⚠ đánh dấu chỗ phần mềm hiện chưa làm đúng. Khi góp ý, vui lòng ghi kèm mã (ví dụ "sửa R5").*
-
 **Quy tắc**
 
-- **R1** Mỗi nhân viên chỉ có một đơn xin nghỉ việc đang mở.
-- **R2** Người xin nghỉ không xử lý bước duyệt nào trên đơn của mình.
-- **R3** Chỉ người giữ bước hiện tại mới được đồng ý, xác nhận, phê duyệt hoặc không đồng ý.
-- **R4** Không đồng ý phải ghi lý do; chỉ Trưởng bộ phận và Giám đốc được không đồng ý.
-- **R5** Khi còn việc dở, việc đã giao hoặc cấp dưới, phải chọn người nhận tương ứng; người nhận phải đang làm việc và không phải người xin nghỉ.
-- **R6** HCNS chỉ xác nhận được khi đủ năm mục hồ sơ.
-- **R7** Thời hạn báo trước chỉ để cảnh báo, không chặn nộp hay duyệt đơn (hai bên có thể thỏa thuận).
-- **R8** Công nợ của nhân viên được lấy từ cả đề nghị tạm ứng trên TIMORI ONE lẫn sổ kế toán ở mọi công ty người đó làm: tạm ứng, phải thu khác (nhân viên còn nợ) và lương, phải trả khác (công ty còn phải trả).
-- **R9** Tài khoản bị khóa từ ngày sau ngày làm việc cuối. Tài khoản đã được Chủ tịch hoặc Quản trị hệ thống mở lại sau ngày đó thì không bị khóa lại, trừ khi HCNS khai ngày nghỉ việc mới.
-- **R10** Hết ngày làm việc cuối, phần mềm bàn giao: việc đang giữ chuyển cho người nhận việc dở (giữ nguyên tiến độ, người nhận phải bấm nhận lại); vai trò phối hợp chuyển cho người nhận việc dở; việc đã giao cho người khác chuyển cho người theo dõi; vị trí trưởng phòng và cấp trên trực tiếp chuyển cho người thay quản lý; hợp đồng lao động đang hiệu lực chấm dứt tại ngày làm việc cuối.
-- **R11** Nếu người nhận đã chọn không còn làm việc lúc bàn giao, phần mềm giao cho cấp trên trực tiếp của người nghỉ, không có thì cho Chủ tịch.
-- **R12** Việc con của một việc vừa được chuyển thì do người nhận việc gốc theo dõi.
-- **R13** Dòng nhiệm vụ tháng của người nghỉ được giữ nguyên để cấp trên chấm điểm tháng cuối.
-- **R14** Mọi thao tác trên đơn đều được ghi vào lịch sử.
+- **R1** Mỗi nhân viên chỉ có một đơn xin nghỉ việc đang mở. Đang có đơn chưa xong thì bị chặn, phần mềm hướng dẫn rút đơn cũ rồi nộp lại. Chủ tịch không nộp đơn trên phần mềm.
+- **R2** Người giữ từng bước phụ thuộc vào người xin nghỉ:
+
+  | Bước | Người giữ |
+  |---|---|
+  | Trưởng bộ phận | Cấp trên trực tiếp (TOCHUC-R2), không tính Chủ tịch. Chưa có thì: nhân viên HCNS → Trưởng phòng HCNS; người khác (trừ Giám đốc khối, KTTH, Kế toán trưởng nhóm) → Giám đốc khối của công ty; không có ai → Chủ tịch |
+  | HCNS xác nhận hồ sơ | Nhân viên HCNS phụ trách công ty của người xin nghỉ và Trưởng phòng HCNS. Người xin nghỉ là Trưởng phòng HCNS và không có ai khác thì mọi nhân viên HCNS; không có ai → Chủ tịch |
+  | Giám đốc phê duyệt | Giám đốc khối của công ty. Người xin nghỉ là Giám đốc khối, KTTH hoặc Kế toán trưởng nhóm, hoặc công ty chưa có Giám đốc khối → Chủ tịch |
+
+  - Chỉ người giữ bước hiện tại được xử lý. Người xin nghỉ không xử lý bước nào trên đơn của mình.
+  - Chủ tịch chỉ xử lý khi chính mình giữ bước; không duyệt thay khi công ty đã có Giám đốc khối.
+- **R3** Không đồng ý phải ghi lý do.
+- **R4** Khi còn việc dở, việc đã giao hoặc cấp dưới, phải chọn người nhận tương ứng; chưa chọn thì bị chặn ngay ở ô đó. Người nhận phải đang làm việc và không phải người xin nghỉ.
+- **R5** HCNS chỉ xác nhận được khi đủ năm mục; thiếu mục nào thì bị chặn và chỉ ra mục đó:
+
+  | Mục | Đạt khi | Mã |
+  |---|---|---|
+  | Đơn xin nghỉ việc | Có bản đơn đã ký đính kèm và Trưởng bộ phận đã đồng ý | `don` |
+  | Biên bản bàn giao công việc | Trưởng bộ phận đã lập kế hoạch bàn giao | `congviec` |
+  | Biên bản thanh toán công nợ tạm ứng | Không còn tạm ứng chưa quyết toán, hoặc HCNS đã ghi cách xử lý (đã thu hồi, trừ vào kỳ lương cuối…) | `tamung` |
+  | Chi phí cần thanh toán | Trưởng bộ phận đã ghi các khoản cần thanh toán / thu hồi | `chiphi` |
+  | Biên bản bàn giao thiết bị, công cụ | Người xin nghỉ không còn giữ thiết bị nào; HCNS thu hồi hết ở Kho thiết bị, kể cả ghi nhận hỏng / mất | `congcu` |
+
+- **R6** Thời hạn báo trước (số ngày tối thiểu phải báo trước theo loại hợp đồng) chỉ để cảnh báo, không chặn nộp hay duyệt; hai bên có thể thỏa thuận. Báo trước ít hơn luật định thì thông báo gửi Trưởng bộ phận ghi rõ số ngày đã báo trước và quy định.
+- **R7** Công nợ của nhân viên lấy từ cả đề nghị tạm ứng trên TIMORI ONE lẫn sổ kế toán ở mọi công ty người đó làm: tạm ứng, phải thu khác (nhân viên còn nợ); lương, phải trả khác (công ty còn phải trả). Số liệu sổ kế toán có thể chậm tối đa 1 phút.
+- **R8** Tài khoản bị khóa từ ngày sau ngày làm việc cuối (ngày cuối cùng còn làm việc). Tài khoản đã được Chủ tịch hoặc Quản trị hệ thống mở lại sau ngày đó thì không bị khóa lại, trừ khi HCNS khai ngày nghỉ việc mới.
+- **R9** Hết ngày làm việc cuối, phần mềm bàn giao:
+  - Việc đang giữ và vai trò phối hợp → người nhận việc dở. Việc giữ nguyên tiến độ, người nhận phải bấm nhận lại.
+  - Việc đã giao cho người khác → người theo dõi. Việc con của việc vừa chuyển do người nhận việc gốc theo dõi.
+  - Vị trí trưởng phòng và cấp trên trực tiếp → người thay quản lý.
+  - Hợp đồng lao động đang hiệu lực chấm dứt tại ngày làm việc cuối.
+  - Dòng nhiệm vụ tháng của người nghỉ giữ nguyên để cấp trên chấm điểm tháng cuối.
+- **R10** Người nhận đã chọn không còn làm việc lúc bàn giao → giao cho cấp trên trực tiếp của người nghỉ, không có thì cho Chủ tịch. Áp dụng cả khi khai báo nghỉ việc trực tiếp được duyệt lúc người nhận đã không còn hợp lệ.
+- **R11** Ghi nghỉ việc trực tiếp (không qua đơn):
+  - Phải ghi lý do hoặc số quyết định; ngày làm việc cuối không trước ngày vào làm.
+  - Phần mềm liệt kê những thứ còn treo và bắt chọn người nhận bàn giao như R4.
+  - Nhân viên HCNS ghi thì phải được Trưởng phòng HCNS duyệt (xem HOSONS); Trưởng phòng HCNS, Chủ tịch ghi là có hiệu lực ngay.
+  - Đơn xin nghỉ việc đang mở của người đó được đóng lại.
+- **R12** Người đã nghỉ mà còn giữ thiết bị thì bảng lương có người đó không chốt được (xem THIETBI).
 
 **Edge case**
 
-*Khi nộp đơn*
+*Khi nộp và duyệt*
 
-- **E1** Ngày làm việc cuối ở quá khứ → phần mềm chặn.
-- **E2** HCNS đã ghi nghỉ việc cho người này → phần mềm chặn và cho biết ngày làm việc cuối đã ghi.
-- **E3** Đang có đơn chưa xử lý xong → phần mềm chặn, hướng dẫn rút đơn cũ rồi nộp lại (R1).
-- **E4** Không đính kèm đơn đã ký → phần mềm chặn.
-- **E5** Báo trước ít hơn thời hạn luật định → đơn vẫn nộp được; thông báo gửi Trưởng bộ phận ghi rõ số ngày đã báo trước và quy định (R7).
-- **E6** Tệp bị đổi đuôi (ví dụ tệp chạy được đổi thành .pdf) → phải bị từ chối dựa trên nội dung tệp. ⚠ Hiện phần mềm chỉ kiểm tra đuôi tệp.
+- **E1** HCNS đã ghi nghỉ việc cho người này → nộp đơn bị chặn, phần mềm cho biết ngày làm việc cuối đã ghi.
+- **E2** Tệp bị đổi đuôi (ví dụ tệp chạy được đổi thành .pdf) → phải bị từ chối. ⚠ Hiện chỉ kiểm tra đuôi tệp.
+- **E3** Không lấy được số liệu từ sổ kế toán → hồ sơ hiện "Sổ kế toán chưa lấy được" kèm lỗi. ⚠ Hiện HCNS vẫn xác nhận được chỉ dựa vào tạm ứng trên TIMORI ONE, khoản nợ chỉ có trên sổ kế toán có thể bị bỏ sót.
+- **E4** Hai người cùng xử lý một bước một lúc (ví dụ hai nhân viên HCNS cùng xác nhận) → chỉ lần đầu có hiệu lực. ⚠ Hiện có thể ghi hai lần và gửi thông báo trùng.
+- **E5** Có hơn 500 đơn → danh sách "Tất cả" vẫn phải hiện đủ đơn người dùng được xem. ⚠ Hiện chỉ lấy 500 đơn mới nhất rồi mới lọc theo quyền.
 
-*Khi duyệt và rà hồ sơ*
+*Sau phê duyệt*
 
-- **E7** Trưởng bộ phận chưa chọn người nhận khi còn việc dở → phần mềm chặn ngay ở ô đó (R5).
-- **E8** Người xin nghỉ còn giữ thiết bị → HCNS không xác nhận được cho tới khi thu hồi hết ở Kho thiết bị (kể cả ghi nhận hỏng / mất) (R6).
-- **E9** Còn tạm ứng chưa quyết toán mà HCNS chưa ghi cách xử lý → phần mềm chặn và chỉ ra ô cần ghi (R6).
-- **E10** Không lấy được số liệu từ sổ kế toán → hồ sơ hiện "Sổ kế toán chưa lấy được" kèm lỗi. ⚠ Hiện HCNS vẫn xác nhận được chỉ dựa vào tạm ứng trên TIMORI ONE, nên khoản nợ chỉ có trên sổ kế toán có thể bị bỏ sót.
-- **E11** Giám đốc phê duyệt khi ngày làm việc cuối đã qua → lần kiểm tra kế tiếp khóa tài khoản và bàn giao ngay.
-- **E12** Hai người cùng xử lý một bước một lúc (ví dụ hai nhân viên HCNS cùng xác nhận) → chỉ lần đầu có hiệu lực. ⚠ Hiện phần mềm chưa chặn trường hợp này, nên có thể ghi hai lần và gửi thông báo trùng.
-
-*Sau ngày làm việc cuối*
-
-- **E13** Việc khóa tài khoản và bàn giao chạy khi có người đăng nhập, mở danh mục phòng ban, ghi nghỉ việc, hoặc phần mềm kế toán lấy danh sách nhân sự. ⚠ Hiện phần mềm không có lịch chạy riêng; nếu không có thao tác nào ở trên, việc khóa và bàn giao chậm lại.
-- **E14** Người nhận được chọn đã nghỉ việc trước khi bàn giao → phần mềm giao cho cấp trên trực tiếp hoặc Chủ tịch (R11).
-- **E15** Người nhận việc chính là người đã giao việc đó → việc trở thành việc tự theo dõi của người nhận.
-- **E16** Nhân viên HCNS ghi nghỉ việc, nhưng tới lúc Trưởng phòng HCNS duyệt thì người nhận đã chọn không còn hợp lệ → khai báo vẫn được thực hiện; khi bàn giao, phần mềm áp dụng R11.
-
-*Danh sách*
-
-- **E17** Có hơn 500 đơn → danh sách "Tất cả" vẫn phải hiện đủ những đơn người dùng được xem. ⚠ Hiện phần mềm chỉ lấy 500 đơn mới nhất rồi mới lọc theo quyền.
+- **E6** Giám đốc phê duyệt khi ngày làm việc cuối đã qua → lần kiểm tra kế tiếp khóa tài khoản và bàn giao ngay.
+- **E7** Khóa tài khoản và bàn giao chạy khi có người đăng nhập, mở danh mục phòng ban, ghi nghỉ việc, hoặc phần mềm kế toán lấy danh sách nhân sự. ⚠ Hiện không có lịch chạy riêng: không có thao tác nào thì khóa và bàn giao chậm lại.
+- **E8** Người nhận việc chính là người đã giao việc đó → việc thành việc tự theo dõi của người nhận.
+- **E9** Đã ghi nghỉ việc nhưng thực tế là điều chuyển → HCNS lập điều chuyển; đến ngày hiệu lực, ngày nghỉ việc bị hủy (xem DIEUCHUYEN).
 
 ## 5. Phân quyền
 
@@ -181,32 +162,38 @@ Nhân viên rút đơn được ở cả ba trạng thái đang chờ. Ở bư�
 | Nhân viên HCNS | Xác nhận hồ sơ ở bước HCNS cho người thuộc công ty mình phụ trách; xem các đơn đó; ghi nghỉ việc trực tiếp (chờ Trưởng phòng HCNS duyệt) | `hr` |
 | Trưởng phòng HCNS | Như nhân viên HCNS cho mọi công ty; ghi nghỉ việc trực tiếp có hiệu lực ngay; duyệt khai báo nghỉ việc của nhân viên HCNS | `hr_head` |
 | Giám đốc khối | Phê duyệt hoặc không đồng ý ở bước Giám đốc cho người thuộc công ty mình; xem đơn của công ty mình | `director` |
-| Chủ tịch | Xử lý bước khi chính mình là người giữ bước (R3); ghi nghỉ việc trực tiếp; xem tất cả | `chairman` |
+| Chủ tịch | Xử lý bước khi chính mình là người giữ bước (R2); ghi nghỉ việc trực tiếp; xem tất cả | `chairman` |
 | Quản trị hệ thống | Không dùng chức năng này | `admin` |
 
-## 6. Thuật ngữ
+## 6. Trang chức năng
 
-| Thuật ngữ | Nghĩa | Mã |
-|---|---|---|
-| Chặn | Phần mềm không cho thực hiện tiếp và hiện rõ lý do | API trả lỗi 4xx kèm lý do; không chỉ ẩn nút |
-| Ngày làm việc cuối | Ngày cuối cùng nhân viên còn làm việc; tài khoản bị khóa từ ngày hôm sau | `last_day` · `end_date` |
-| Trưởng bộ phận | Cấp trên trực tiếp của người xin nghỉ, xác định theo tuyến duyệt ở mục 1 | `mgr` |
-| Kế hoạch bàn giao | Người nhận việc dở, người theo dõi việc đã giao và người thay quản lý do Trưởng bộ phận (hoặc HCNS) chọn | `plan` · `end_handover` |
-| Bảng kê khai | Những thứ người xin nghỉ còn treo do phần mềm tự thống kê: tạm ứng, số dư trên sổ kế toán, thiết bị, việc dở, phép còn | `outstanding()` |
-| Thời hạn báo trước | Số ngày tối thiểu phải báo trước khi nghỉ theo loại hợp đồng lao động | `NOTICE` |
-| HĐLĐ | Hợp đồng lao động | `hr_contracts` |
-| Ghi nghỉ việc trực tiếp | HCNS khai ngày nghỉ việc cho nhân viên mà không qua đơn | `employee_quit` |
-
-## 7. Chức năng liên quan
-
-| Chức năng | Liên quan thế nào |
+| Trang | Chức năng |
 |---|---|
-| Kho thiết bị | Cung cấp danh sách thiết bị người xin nghỉ đang giữ; HCNS thu hồi ở đó. Người đã nghỉ còn giữ thiết bị bị chặn chốt bảng lương |
-| Đề nghị tạm ứng / thanh toán | Cung cấp số tạm ứng chưa quyết toán của người xin nghỉ |
-| Giao việc, Nhiệm vụ tháng | Nhận các việc được bàn giao khi người nghỉ hết ngày làm việc cuối |
-| Hồ sơ nhân sự | Nhận ngày nghỉ việc, kế hoạch bàn giao; cung cấp cấp trên, phòng ban, hợp đồng lao động. Ghi nghỉ việc trực tiếp đi theo luồng duyệt khai báo HCNS |
-| Nghỉ phép | Cung cấp số phép năm còn lại tới ngày làm việc cuối |
-| Điều chuyển công ty | Người đã ghi nghỉ việc nhầm mà thực tế là điều chuyển được chuyển sang điều chuyển |
-| Tài khoản & phân quyền | Tài khoản bị khóa sau ngày làm việc cuối; Chủ tịch hoặc Quản trị hệ thống có thể mở lại |
-| Phần mềm kế toán | Cung cấp số dư tạm ứng, phải thu khác, lương, phải trả khác của nhân viên; nhận ngày nghỉ việc trong danh sách nhân sự |
-| Việc chờ tôi duyệt | Hiện các đơn xin nghỉ việc đang chờ người dùng xử lý |
+| **Công việc & Nghỉ phép** | |
+| └ Nghỉ phép › tab Xin nghỉ việc | Xem bảng kê khai, tải mẫu đơn, nộp, bổ sung tệp, rút đơn; đồng ý, xác nhận, phê duyệt, không đồng ý |
+| **Nhân sự** | |
+| └ Phòng ban & cấp trên | Ghi nghỉ việc trực tiếp (nút Nghỉ việc), chọn người nhận bàn giao |
+
+## 7. Tài khoản kiểm thử
+
+Mỗi người tham gia luồng cần một tài khoản có vai trò dưới đây. Tài khoản test và mật khẩu chung: [TAI-KHOAN-TEST.md](../TAI-KHOAN-TEST.md).
+
+| Người trong luồng | Vai trò cần có | Điều kiện thêm | Tài khoản test |
+|---|---|---|---|
+| Người xin nghỉ | Nhân viên | Có cấp trên trực tiếp là trưởng phòng; chưa bị ghi nghỉ việc | test.nhanvien |
+| Trưởng bộ phận | Nhân viên (là trưởng phòng) | Cấp trên trực tiếp của người xin nghỉ | test.truongbp |
+| Người nhận việc dở, người theo dõi việc đã giao | Nhân viên | Cùng công ty, đang làm việc | test.nhanvien2 |
+| HCNS xác nhận hồ sơ, thu hồi thiết bị | Nhân viên HCNS | Được giao công ty của người xin nghỉ (VHS) | test.hcns |
+| Duyệt ghi nghỉ việc trực tiếp; xác nhận hồ sơ thay | Trưởng phòng HCNS | Phụ trách mọi công ty | test.truonghcns |
+| Giám đốc phê duyệt | Giám đốc khối | Được giao công ty của người xin nghỉ | test.giamdoc |
+| Người giữ bước khi không có ai khác (người xin nghỉ là Giám đốc khối, KTTH, Kế toán trưởng nhóm) | Chủ tịch | – | test.chutich |
+
+**Kịch bản thử nhanh:**
+
+1. Đăng nhập test.nhanvien → Công việc & Nghỉ phép › Nghỉ phép › tab Xin nghỉ việc → xem bảng kê khai, tải mẫu đơn → nộp đơn với ngày làm việc cuối cách hôm nay ít nhất vài tuần, đính kèm một tệp ảnh hoặc PDF.
+2. Đăng nhập test.truongbp → Đề nghị › Việc chờ tôi duyệt → mở đơn → Đồng ý, chọn test.nhanvien2 nhận việc dở và theo dõi việc đã giao, ghi chi phí (có thể ghi "Không có").
+3. Đăng nhập test.hcns → mở đơn từ Việc chờ tôi duyệt → kiểm tra đủ năm mục hồ sơ → Xác nhận (test.nhanvien không giữ thiết bị, không có tạm ứng nên mục thiết bị và tạm ứng đạt sẵn).
+4. Đăng nhập test.giamdoc → Việc chờ tôi duyệt → Phê duyệt. Kết quả: hồ sơ test.nhanvien có ngày nghỉ việc; tài khoản vẫn dùng được tới hết ngày làm việc cuối.
+5. Thử không đồng ý: test.nhanvien2 nộp đơn, test.truongbp không đồng ý có ghi lý do → đơn kết thúc, hồ sơ không đổi.
+
+Lưu ý: đừng chọn ngày làm việc cuối là hôm nay hoặc ngày đã qua. Đơn đã được phê duyệt thì sau ngày làm việc cuối test.nhanvien bị khóa và việc của test.nhanvien được chuyển cho test.nhanvien2; muốn dùng lại tài khoản thì nhờ test.chutich hoặc test.it mở lại (R8).

@@ -1,12 +1,8 @@
 # Tài sản cố định, công cụ dụng cụ, chi phí chờ phân bổ `TSCD`
 
-> **Loại tài liệu:** Mô tả chức năng đang chạy · **Căn cứ:** TT 45/2013/TT-BTC (sửa đổi bởi TT 147/2016, TT 28/2017, TT 30/2025), TT 99/2025/TT-BTC; mã nguồn `Timori-ke-toan-app/assets.mjs` · **Cập nhật:** 21/12/2026
->
-> **Ký hiệu sơ đồ:** `["…"]` một bước công việc · `{"…"}` bước duyệt · khung = các bước thực hiện ở chức năng khác.
+> **Căn cứ:** TT 45/2013/TT-BTC (sửa đổi bởi TT 147/2016, TT 28/2017, TT 30/2025), TT 99/2025/TT-BTC; mã nguồn `Timori-ke-toan-app/assets.mjs`, `equipclass.mjs` · **Cập nhật:** 22/12/2026
 
 **Mô tả:** Kế toán theo dõi tài sản cố định (hữu hình, vô hình, thuê tài chính), bất động sản đầu tư, công cụ dụng cụ và chi phí chờ phân bổ trên một sổ tài sản, mỗi tài sản một thẻ. Hằng tháng, Kế toán trưởng bấm trích khấu hao và phân bổ; phần mềm tự tính theo phương pháp đường thẳng, lẻ theo số ngày trong tháng, và lập ngay chứng từ khấu hao đã ghi sổ. Khi tài sản thanh lý, nhượng bán, Kế toán trưởng ghi giảm thẻ; phần mềm trích nốt khấu hao đến ngày trước ngày ghi giảm và lập chứng từ ghi giảm. Kết quả là sổ tài sản luôn khớp với sổ cái và chi phí khấu hao vào đúng kỳ.
-
-**Yêu cầu kỹ thuật:** Thời gian sử dụng mỗi tài sản từ 1 đến 600 tháng. Mỗi công ty mỗi tháng có một chứng từ khấu hao. Chưa có số liệu về khối lượng tài sản.
 
 ---
 
@@ -16,8 +12,9 @@
 flowchart TD
     A["Kế toán hạch toán chứng từ mua tài sản"] --> B["Kế toán viên ghi tăng, mở thẻ tài sản"]
     subgraph KTB["Kho thiết bị (TIMORI ONE)"]
-        K1["HCNS nhập kho thiết bị"] --> K2["Kế toán phân loại thiết bị"]
+        K1["HCNS nhập kho thiết bị"]
     end
+    K1 --> K2["Kế toán phân loại thiết bị"]
     K2 --> B
     B --> C["Kế toán trưởng xem bảng khấu hao tháng, bấm trích và ghi sổ"]
     C -- "Tháng sau" --> C
@@ -26,21 +23,12 @@ flowchart TD
     end
     C --> D
     D -- "Đồng ý" --> E["Kế toán trưởng ghi giảm thẻ"]
+    C -- "Tài sản ngoài Kho thiết bị thanh lý, nhượng bán" --> E
     E --> F["Kế toán lập chứng từ thu tiền thanh lý, nếu có"]
     F --> G(["Kết thúc"])
 ```
 
-Kế toán hạch toán chứng từ mua tài sản như mọi chứng từ khác (ghi Nợ tài khoản nguyên giá). Sau đó kế toán viên mở thẻ tài sản ở màn hình sổ tài sản. Với thiết bị do Hành chính nhân sự nhập ở Kho thiết bị của TIMORI ONE, kế toán phân loại thiết bị ngay trên màn hình sổ tài sản và phần mềm tự mở thẻ.
-
-Cuối mỗi tháng, Kế toán trưởng mở màn hình tính khấu hao, kiểm tra bảng xem trước rồi bấm trích; việc này lặp lại hằng tháng cho đến khi tài sản hết thời gian khấu hao hoặc bị ghi giảm. Khi thiết bị được duyệt thanh lý ở Kho thiết bị (hoặc tài sản thanh lý, nhượng bán vì lý do khác), Kế toán trưởng ghi giảm thẻ. Tiền thu từ thanh lý được lập riêng bằng chứng từ thu, ghi Có thu nhập khác và thuế giá trị gia tăng đầu ra.
-
-**Tuyến duyệt**
-
-Nghiệp vụ này không có tuyến duyệt riêng. Bước duyệt thanh lý thiết bị diễn ra ở Kho thiết bị; tài sản không có trong Kho thiết bị thì Kế toán trưởng ghi giảm trực tiếp.
-
 ## 2. Sơ đồ trạng thái
-
-Thẻ tài sản chỉ có hai trạng thái:
 
 ```mermaid
 stateDiagram-v2
@@ -52,12 +40,15 @@ stateDiagram-v2
     disposed --> [*]
 ```
 
-Thẻ đã ghi giảm không sửa được và không quay lại Đang dùng. Chứng từ khấu hao hằng tháng đi theo vòng trạng thái chung của chứng từ: phần mềm lập ở trạng thái Đã ghi sổ; muốn tính lại thì Kế toán trưởng bỏ ghi sổ (về Nháp) rồi hủy, sau đó chạy lại. Chứng từ khấu hao không sửa tay được và không khôi phục được sau khi hủy.
+**Ghi chú**
 
-| Trạng thái | Ý nghĩa | Mã |
-|---|---|---|
-| Đang dùng | Tài sản đang theo dõi; được trích khấu hao hoặc phân bổ hằng tháng cho đến khi đủ số | `active` |
-| Đã ghi giảm | Tài sản đã thanh lý, nhượng bán hoặc ghi giảm vì lý do khác; thôi trích từ ngày ghi giảm | `disposed` |
+- Thẻ đã ghi giảm không sửa được, không ghi giảm lần nữa và không quay lại Đang dùng.
+- Chứng từ khấu hao hằng tháng theo vòng trạng thái chung của chứng từ kế toán (R4).
+
+| Trạng thái | Ý nghĩa | Mã | Mã thao tác dẫn tới |
+|---|---|---|---|
+| Đang dùng | Tài sản đang theo dõi; được trích khấu hao hoặc phân bổ hằng tháng cho đến khi đủ số | `active` | `create` (ghi tăng; phân loại thiết bị từ Kho thiết bị) |
+| Đã ghi giảm | Tài sản đã thanh lý, nhượng bán hoặc ghi giảm vì lý do khác; thôi trích từ ngày ghi giảm | `disposed` | `dispose` |
 
 ## 3. Input & Output
 
@@ -118,52 +109,50 @@ Nếu tài khoản mặc định đã có tài khoản chi tiết, phần mềm 
 
 ## 4. Quy tắc & Edge case
 
-*R là quy tắc luôn phải đúng. E là tình huống đặc biệt và cách phần mềm xử lý. Dấu ⚠ đánh dấu chỗ phần mềm hiện chưa làm đúng. Khi góp ý, vui lòng ghi kèm mã (ví dụ "sửa R5").*
-
 **Quy tắc**
 
 - **R1** Ghi tăng ở phân hệ này chỉ mở thẻ tài sản; nguyên giá phải được hạch toán bằng chứng từ mua riêng.
-- **R2** Khấu hao và phân bổ theo phương pháp đường thẳng, chia đều phần nguyên giá trừ hao mòn lũy kế đầu kỳ cho số tháng còn lại.
-- **R3** Tháng bắt đầu và tháng ghi giảm được tính lẻ theo số ngày sử dụng trong tháng, tính cả ngày đầu và ngày cuối.
-- **R4** Số trích mỗi tháng bằng hao mòn lũy kế phải có đến cuối tháng trừ đi số đã trích; vì vậy tháng bị bỏ sót được trích bù ở lần chạy sau và tổng số trích không vượt quá giá trị phải khấu hao.
-- **R5** Tài sản có trước ngày số dư ban đầu chỉ được tính khấu hao từ ngày số dư ban đầu; phần trước đó đã nằm trong hao mòn lũy kế đầu kỳ.
-- **R6** Mỗi công ty mỗi tháng chỉ có một chứng từ khấu hao chưa hủy.
-- **R7** Chỉ Kế toán trưởng được trích khấu hao và ghi giảm tài sản.
-- **R8** Chứng từ khấu hao do phần mềm lập; không lập tay, không sửa tay. Muốn tính lại phải bỏ ghi sổ, hủy rồi chạy lại.
-- **R9** Không ghi tăng, trích khấu hao hay ghi giảm vào kỳ đã khóa sổ.
-- **R10** Khi ghi giảm, phần mềm trích nốt khấu hao đến ngày trước ngày ghi giảm rồi mới ghi giảm nguyên giá.
-- **R11** Sau khi tài sản đã được trích khấu hao, chỉ Kế toán trưởng được sửa nguyên giá, ngày bắt đầu, hao mòn lũy kế đầu kỳ và thời gian còn lại.
-- **R12** Tổng nguyên giá và hao mòn lũy kế trên sổ tài sản phải khớp số dư các tài khoản 211, 212, 213, 217 và hao mòn tương ứng trên sổ cái.
+- **R2** Thiết bị do HCNS nhập ở Kho thiết bị được kế toán phân loại ngay trên sổ tài sản: tài sản cố định, công cụ dụng cụ hoặc chi phí một lần.
+  - Tài sản cố định, công cụ dụng cụ thì phần mềm tự mở thẻ. Chi phí một lần không mở thẻ.
+  - Ngưỡng cần Kế toán trưởng duyệt và các quy tắc phân loại khác: xem tài liệu Kho thiết bị.
+- **R3** Khấu hao và phân bổ:
+  - Theo phương pháp đường thẳng: chia đều phần nguyên giá trừ hao mòn lũy kế đầu kỳ cho số tháng còn lại.
+  - Tháng bắt đầu và tháng ghi giảm tính lẻ theo số ngày sử dụng, tính cả ngày đầu và ngày cuối.
+  - Số trích mỗi tháng bằng hao mòn lũy kế phải có đến cuối tháng trừ số đã trích. Tháng bị bỏ sót thì Kiểm tra số liệu báo lỗi "Chưa trích khấu hao" và lần trích sau tự trích bù. Tổng số trích không vượt giá trị phải khấu hao.
+  - Tài sản có trước ngày số dư ban đầu (ngày công ty bắt đầu dùng phần mềm) chỉ tính khấu hao từ ngày đó; phần trước đó nằm trong hao mòn lũy kế đầu kỳ. Nguyên giá và hao mòn của các thẻ này tự vào chứng từ số dư ban đầu.
+- **R4** Chứng từ khấu hao:
+  - Mỗi công ty mỗi tháng chỉ có một chứng từ khấu hao chưa hủy. Bấm trích lần hai trong tháng thì bị chặn, kèm số chứng từ đã có.
+  - Phần mềm lập ở trạng thái Đã ghi sổ; không lập tay, không sửa tay.
+  - Muốn tính lại: bỏ ghi sổ, hủy rồi chạy lại. Chứng từ đã hủy không khôi phục được.
+- **R5** Không ghi tăng, trích khấu hao hay ghi giảm vào kỳ đã khóa sổ. ⚠ Hiện sửa nguyên giá hoặc ngày bắt đầu của tài sản có ngày trong kỳ đã khóa vẫn được; phần chênh lệch dồn vào lần trích tiếp theo.
+- **R6** Ghi giảm:
+  - Phần mềm trích nốt khấu hao đến ngày trước ngày ghi giảm rồi mới ghi giảm nguyên giá.
+  - Thiết bị đã được duyệt thanh lý ở Kho thiết bị hiện ra để Kế toán trưởng ghi giảm. Tài sản không có trong Kho thiết bị thì Kế toán trưởng ghi giảm trực tiếp.
+  - Tiền thu từ thanh lý lập riêng bằng chứng từ thu, ghi Có thu nhập khác và thuế giá trị gia tăng đầu ra.
+- **R7** Tổng nguyên giá và hao mòn lũy kế trên sổ tài sản phải khớp số dư các tài khoản 211, 212, 213, 217 và hao mòn tương ứng trên sổ cái. Mở thẻ mà quên hạch toán chứng từ mua (hoặc ngược lại) thì Kiểm tra số liệu cảnh báo lệch.
 
 **Edge case**
 
 *Khi ghi tăng và sửa thẻ*
 
-- **E1** Mã tài sản đã có trong công ty → phần mềm chặn.
-- **E2** Hai người cùng sửa một thẻ → người lưu sau bị chặn và được yêu cầu tải lại.
-- **E3** TSCĐ hữu hình hoặc vô hình có nguyên giá dưới 30 triệu đồng → vẫn lưu được; Kiểm tra số liệu cảnh báo nên theo dõi là công cụ dụng cụ.
-- **E4** Mở thẻ nhưng quên hạch toán chứng từ mua (hoặc ngược lại) → Kiểm tra số liệu cảnh báo sổ tài sản lệch sổ cái (R1, R12).
-- **E5** Thẻ mở nhầm cần bỏ → phải xóa được thẻ chưa trích khấu hao. ⚠ Hiện không có chức năng xóa thẻ; cách duy nhất là ghi giảm, và việc này lập thêm chứng từ ghi giảm.
-- **E6** Kế toán viên đổi tài khoản hao mòn hoặc loại tài sản sau khi tài sản đã trích khấu hao → phải bị chặn như khi đổi nguyên giá (R11). ⚠ Hiện phần mềm cho đổi; số đã trích được tính theo tài khoản hao mòn mới nên bị coi như chưa trích, và lần trích sau sẽ trích lại toàn bộ.
-- **E7** Sửa nguyên giá hoặc ngày bắt đầu của tài sản có ngày nằm trong kỳ đã khóa sổ → phải bị chặn như khi ghi tăng (R9). ⚠ Hiện phần mềm chỉ kiểm tra khóa sổ khi ghi tăng, không kiểm tra khi sửa; phần chênh lệch dồn vào lần trích tiếp theo.
-- **E8** Chọn tài khoản đã ngừng theo dõi → phải bị chặn như khi hạch toán chứng từ. ⚠ Hiện phần mềm chỉ kiểm tra tài khoản có tồn tại và không có tài khoản con, không kiểm tra tài khoản còn đang dùng.
+- **E1** Hai người cùng sửa một thẻ → người lưu sau bị chặn và được yêu cầu tải lại.
+- **E2** TSCĐ hữu hình hoặc vô hình có nguyên giá dưới 30 triệu đồng → vẫn lưu được; Kiểm tra số liệu cảnh báo nên theo dõi là công cụ dụng cụ.
+- **E3** Thẻ mở nhầm cần bỏ → phải xóa được thẻ chưa trích khấu hao. ⚠ Hiện không có chức năng xóa thẻ; chỉ ghi giảm được, và việc này lập thêm chứng từ ghi giảm.
+- **E4** Kế toán viên đổi tài khoản hao mòn hoặc loại tài sản sau khi đã trích khấu hao → phải bị chặn như khi đổi nguyên giá. ⚠ Hiện cho đổi; số đã trích bị coi như chưa trích và lần sau trích lại toàn bộ.
+- **E5** Chọn tài khoản đã ngừng theo dõi → phải bị chặn như khi hạch toán chứng từ. ⚠ Hiện chỉ kiểm tra tài khoản có tồn tại và không có tài khoản con.
 
 *Khi trích khấu hao*
 
-- **E9** Bấm trích lần hai trong cùng tháng → phần mềm chặn và cho biết số chứng từ khấu hao đã có (R6).
-- **E10** Trong tháng không có tài sản nào phải trích → phần mềm chặn và báo không có tài sản phải trích.
-- **E11** Bỏ qua một tháng không trích → Kiểm tra số liệu báo Lỗi "Chưa trích khấu hao" cho tháng đó; lần trích sau tự trích bù (R4).
-- **E12** Có tài sản đã trích nhiều hơn số phải trích (ví dụ lần trích trước tính dồn cả thời gian trước ngày số dư ban đầu) → màn hình khấu hao cảnh báo, kèm chứng từ liên quan để Kế toán trưởng bỏ ghi sổ, hủy và trích lại.
-- **E13** Bất động sản đầu tư nắm giữ chờ tăng giá → không phải trích khấu hao theo chuẩn mực kế toán. ⚠ Hiện phần mềm trích khấu hao mọi bất động sản đầu tư, không phân biệt loại nắm giữ chờ tăng giá.
+- **E6** Trong tháng không có tài sản nào phải trích → chặn, báo không có tài sản phải trích.
+- **E7** Có tài sản đã trích nhiều hơn số phải trích (ví dụ lần trước tính dồn cả thời gian trước ngày số dư ban đầu) → màn hình khấu hao cảnh báo, kèm chứng từ liên quan để Kế toán trưởng bỏ ghi sổ, hủy và trích lại.
+- **E8** Bất động sản đầu tư nắm giữ chờ tăng giá → không phải trích khấu hao theo chuẩn mực. ⚠ Hiện trích khấu hao mọi bất động sản đầu tư.
 
 *Khi ghi giảm*
 
-- **E14** Ngày ghi giảm trùng hoặc trước ngày bắt đầu tính khấu hao → phần mềm chặn.
-- **E15** Ghi giảm thẻ đã ghi giảm → phần mềm chặn.
-- **E16** Ghi giảm công cụ dụng cụ ở công ty có tài khoản 242 đã tách tài khoản chi tiết → bút toán phân bổ nốt phải ghi vào đúng tài khoản chi tiết trên thẻ (ví dụ 2421). ⚠ Hiện phần mềm luôn ghi Có tài khoản 242 tổng hợp, nên tài khoản chi tiết vẫn còn số dư.
-- **E17** Ghi giảm với ngày lùi về một tháng đã trích khấu hao → phải bị chặn hoặc tính trừ phần đã trích sau ngày ghi giảm. ⚠ Hiện phần mềm không tính đến chứng từ khấu hao cuối tháng đó, nên trích trùng phần ngày đầu tháng và ghi sai giá trị còn lại; sau đó màn hình khấu hao mới báo trích thừa (E12).
-- **E18** Kế toán hủy chứng từ ghi giảm → thẻ phải trở lại Đang dùng hoặc bị chặn hủy. ⚠ Hiện chứng từ ghi giảm là chứng từ thường nên hủy được, nhưng thẻ vẫn ở trạng thái Đã ghi giảm và không có cách khôi phục.
-- **E19** Kho thiết bị không kết nối được khi ghi giảm → vẫn ghi giảm bình thường; việc báo sang Kho thiết bị bị bỏ qua.
+- **E9** Ghi giảm công cụ dụng cụ ở công ty đã tách 242 thành tài khoản chi tiết → bút toán phân bổ nốt phải ghi vào đúng tài khoản chi tiết trên thẻ (ví dụ 2421). ⚠ Hiện luôn ghi Có 242 tổng hợp, nên tài khoản chi tiết vẫn còn số dư.
+- **E10** Ghi giảm với ngày lùi về một tháng đã trích khấu hao → phải bị chặn hoặc trừ phần đã trích sau ngày ghi giảm. ⚠ Hiện trích trùng phần ngày đầu tháng và ghi sai giá trị còn lại; sau đó màn hình khấu hao mới báo trích thừa (E7).
+- **E11** Kế toán hủy chứng từ ghi giảm → thẻ phải trở lại Đang dùng hoặc bị chặn hủy. ⚠ Hiện hủy được, nhưng thẻ vẫn Đã ghi giảm và không có cách khôi phục.
+- **E12** Kho thiết bị không kết nối được khi ghi giảm → vẫn ghi giảm bình thường; việc báo sang Kho thiết bị bị bỏ qua.
 
 ## 5. Phân quyền
 
@@ -173,34 +162,35 @@ Quyền dưới đây áp dụng trong các công ty người dùng được gia
 |---|---|---|
 | Quản trị | Như Kế toán trưởng, ở mọi công ty | `admin` |
 | Kế toán trưởng | Mọi quyền của kế toán viên; trích khấu hao hằng tháng; ghi giảm tài sản; sửa nguyên giá, ngày bắt đầu, hao mòn đầu kỳ và thời gian còn lại của tài sản đã trích; bỏ ghi sổ chứng từ khấu hao | `ktt` |
-| Kế toán viên | Ghi tăng tài sản; sửa thẻ đang dùng (trừ các trường ở R11 khi đã trích); xem bảng khấu hao xem trước; hủy chứng từ khấu hao đã bỏ ghi sổ | `ketoan` |
+| Kế toán viên | Ghi tăng tài sản; sửa thẻ đang dùng (trừ nguyên giá, ngày bắt đầu, hao mòn đầu kỳ và thời gian còn lại khi tài sản đã trích); xem bảng khấu hao xem trước; hủy chứng từ khấu hao đã bỏ ghi sổ | `ketoan` |
 | Chỉ xem | Xem sổ tài sản và bảng khấu hao | `viewer` |
 | Hành chính nhân sự | Không xem được phân hệ này | `hcns` |
 
-## 6. Thuật ngữ
+## 6. Trang chức năng
 
-| Thuật ngữ | Nghĩa | Mã |
-|---|---|---|
-| Chặn | Phần mềm không cho thực hiện tiếp và hiện rõ lý do | API trả lỗi 4xx kèm lý do; không chỉ ẩn nút |
-| TSCĐ | Tài sản cố định | `HH` · `VH` · `TTC` |
-| CCDC | Công cụ dụng cụ; cùng với chi phí trả trước, theo dõi ở tài khoản 242 và phân bổ dần vào chi phí | `CC` |
-| Ghi tăng | Mở thẻ tài sản để bắt đầu theo dõi và trích khấu hao | `POST /api/assets` |
-| Ghi giảm | Thôi theo dõi tài sản do thanh lý, nhượng bán hoặc lý do khác; phần mềm lập chứng từ xóa nguyên giá và hao mòn | `dispose` |
-| Nguyên giá | Giá trị ghi nhận ban đầu của tài sản, hoặc tổng số tiền cần phân bổ của CCDC, chi phí trả trước | `cost` |
-| Hao mòn lũy kế | Tổng số đã khấu hao hoặc phân bổ, gồm hao mòn khi bắt đầu theo dõi và số đã trích trên phần mềm | `accumulated` |
-| Giá trị còn lại | Nguyên giá trừ hao mòn lũy kế | `net_value` |
-| Khung thời gian TT 45 | Số năm khấu hao tối thiểu và tối đa của từng nhóm tài sản theo Phụ lục I TT 45/2013 | `TT45_GROUPS` |
-| Ngày số dư ban đầu | Ngày công ty bắt đầu dùng phần mềm, khai ở màn hình Số dư ban đầu | `opening_meta.date` |
-| Khóa sổ | Kế toán trưởng chốt số liệu đến một ngày; từ đó không ghi thêm hay sửa chứng từ trong kỳ đã khóa | `locked_until` |
-| Kiểm tra số liệu | Màn hình rà soát sổ sách theo các mức Lỗi, Cảnh báo, Thông tin | `checks()` |
-
-## 7. Chức năng liên quan
-
-| Chức năng | Liên quan thế nào |
+| Trang | Chức năng |
 |---|---|
-| Chứng từ kế toán | Chứng từ mua tài sản hạch toán nguyên giá; chứng từ khấu hao và chứng từ ghi giảm đi theo vòng trạng thái và quy định khóa sổ chung của chứng từ |
-| Kho thiết bị (tài liệu THIETBI, TIMORI ONE) | Gửi thiết bị mới để kế toán phân loại là tài sản cố định, công cụ dụng cụ hay chi phí một lần, và mở thẻ ở đây; cho biết ai đang giữ tài sản; báo thiết bị đã duyệt thanh lý để kế toán ghi giảm. Ngược lại, nhận danh sách thẻ và thông báo đã ghi giảm |
-| Số dư ban đầu | Mở thẻ cho tài sản đang dùng khi chuyển từ phần mềm cũ; nguyên giá và hao mòn của các thẻ này đưa vào chứng từ số dư ban đầu; ngày số dư ban đầu quyết định thời điểm bắt đầu tính khấu hao (R5) |
-| Khóa sổ và kết chuyển cuối kỳ | Chặn ghi tăng, trích khấu hao, ghi giảm vào kỳ đã khóa; chi phí khấu hao được kết chuyển cuối kỳ cùng các chi phí khác |
-| Kiểm tra số liệu và Kiểm tra kế toán hằng tuần (TIMORI ONE) | Nhận các cảnh báo và lỗi của phân hệ tài sản: chưa trích khấu hao, sổ tài sản lệch sổ cái, không đủ tiêu chuẩn tài sản cố định, thời gian ngoài khung |
-| Thu tiền thanh lý | Lập riêng bằng chứng từ thu, ghi thu nhập khác và thuế giá trị gia tăng đầu ra |
+| **TSCĐ & Tiền lương** (phần mềm Kế toán) | |
+| ├ Tài sản cố định, CCDC | Ghi tăng, sửa thẻ, ghi giảm |
+| ├ Tài sản cố định, CCDC › thẻ Thiết bị từ Kho thiết bị chờ kế toán phân loại | Phân loại thiết bị |
+| └ Tính khấu hao, phân bổ | Xem bảng khấu hao tháng, trích khấu hao và ghi sổ |
+
+## 7. Tài khoản kiểm thử
+
+Mỗi người tham gia luồng cần một tài khoản có vai trò dưới đây. Tài khoản test và mật khẩu chung: [TAI-KHOAN-TEST.md](../TAI-KHOAN-TEST.md). Vai trò ghi theo phần mềm Kế toán (do TIMORI ONE cấp khi đăng nhập chung), trừ các bước làm ở TIMORI ONE. Mọi tài khoản test được giao công ty VHS; thử ở công ty VHS.
+
+| Người trong luồng | Vai trò cần có | Điều kiện thêm | Tài khoản test |
+|---|---|---|---|
+| Kế toán hạch toán mua tài sản, ghi tăng thẻ, phân loại thiết bị từ Kho thiết bị | Kế toán viên | – | test.ketoan |
+| Kế toán trưởng trích khấu hao, ghi giảm, duyệt phân loại thiết bị từ ngưỡng | Kế toán trưởng | – | test.kttruong hoặc test.ktth |
+| HCNS nhập kho thiết bị (TIMORI ONE) | Nhân viên HCNS (TIMORI ONE) | Công ty VHS | test.hcns |
+| Người duyệt thanh lý thiết bị (TIMORI ONE) | Giám đốc khối hoặc Chủ tịch (TIMORI ONE) | Công ty mình phụ trách, theo tài liệu Kho thiết bị | test.giamdoc, test.chutich |
+| Người chỉ xem | Chỉ xem | – | test.cfo |
+
+**Kịch bản thử nhanh:**
+
+1. Đăng nhập phần mềm Kế toán bằng test.ketoan, chọn VHS. Lập và ghi sổ chứng từ mua máy tính ngày 01/12/2026: Nợ 211, Có 331 một nhà cung cấp, 36.000.000 đ.
+2. test.ketoan vào TSCĐ & Tiền lương › Tài sản cố định, CCDC, ghi tăng thẻ: nguyên giá 36.000.000 đ, ngày bắt đầu dùng 01/12/2026, thời gian sử dụng 36 tháng. Mong đợi: thẻ hiện trong sổ tài sản.
+3. test.ketoan vào Tính khấu hao, phân bổ, chọn tháng 12/2026. Mong đợi: bảng xem trước có thẻ trên, khấu hao 1.000.000 đ; không có nút "Trích khấu hao & ghi sổ".
+4. Đăng nhập test.kttruong, cùng trang, bấm "Trích khấu hao & ghi sổ". Mong đợi: một chứng từ khấu hao tháng 12/2026 đã ghi sổ 1.000.000 đ (Có 2141); bấm trích lại tháng 12 bị chặn vì mỗi tháng có một chứng từ khấu hao.
+5. Luồng thiết bị từ Kho thiết bị và thanh lý: làm theo kịch bản ở tài liệu Kho thiết bị (test.hcns nhập kho, test.giamdoc duyệt thanh lý); sau đó test.ketoan phân loại thiết bị ở thẻ "Thiết bị từ Kho thiết bị chờ kế toán phân loại", test.kttruong ghi giảm thẻ đã thanh lý.

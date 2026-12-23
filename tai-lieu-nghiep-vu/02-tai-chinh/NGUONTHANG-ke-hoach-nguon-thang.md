@@ -1,12 +1,8 @@
 # Kế hoạch nguồn tháng `NGUONTHANG`
 
-> **Loại tài liệu:** Mô tả chức năng đang chạy · **Căn cứ:** Quy định Chủ tịch ngày 20/12/2026 và 21/12/2026; mã nguồn `Timori-Quan-tri-tai-chinh/app/services/cashplan.py` · **Cập nhật:** 21/12/2026
->
-> **Ký hiệu sơ đồ:** `["…"]` một bước công việc · `{"…"}` bước duyệt · khung = các bước thực hiện ở chức năng khác.
+> **Căn cứ:** Quy định Chủ tịch ngày 20/12/2026 và 21/12/2026; mã nguồn `Timori-Quan-tri-tai-chinh/app/services/cashplan.py` · **Cập nhật:** 22/12/2026
 
-**Mô tả:** Mỗi tháng, KTTH của từng công ty lập kế hoạch nguồn tiền cho tháng sau: tháng sau công ty cần chi bao nhiêu, có bao nhiêu tiền và tiền vào lúc nào, cân đối theo từng tuần. Phần mềm tự kéo phần lớn số liệu từ các nghiệp vụ khác (lịch trả nợ vay, lương, đợt thanh toán hợp đồng, đề nghị đang chờ, thấu chi, số dư quỹ, kế hoạch xuất hoá đơn, hạn mức vay còn lại); KTTH rà, sửa và nhập thêm. Tuần nào thiếu tiền thì phải có phương án bù đủ mới gửi duyệt được. Mục tiêu là đến ngày 25 hằng tháng, mọi công ty đều có kế hoạch nguồn tháng sau đã được duyệt, và lãnh đạo xem được bức tranh nguồn tiền của toàn Group. Giai đoạn đầu kế hoạch chỉ để theo dõi, không chặn chứng từ thu chi.
-
-**Yêu cầu kỹ thuật:** Phần mềm tự tạo bản nháp từ ngày 20 và báo lãnh đạo vào ngày 25; lịch chạy mỗi sáng sau 6 giờ. Chưa có số liệu về khối lượng.
+**Mô tả:** Mỗi tháng, KTTH (kế toán phụ trách công ty) của từng công ty lập kế hoạch nguồn tiền cho tháng sau: tháng sau công ty cần chi bao nhiêu, có bao nhiêu tiền và tiền vào lúc nào, cân đối theo từng tuần. Phần mềm tự kéo phần lớn số liệu từ các nghiệp vụ khác (lịch trả nợ vay, lương, đợt thanh toán hợp đồng, đề nghị đang chờ, thấu chi, số dư quỹ, kế hoạch xuất hoá đơn, hạn mức vay còn lại); KTTH rà, sửa và nhập thêm. Tuần nào thiếu tiền thì phải có phương án bù đủ mới gửi duyệt được. Mục tiêu là đến ngày 25 hằng tháng, mọi công ty đều có kế hoạch nguồn tháng sau đã được duyệt, và lãnh đạo xem được bức tranh nguồn tiền của toàn Group. Giai đoạn đầu kế hoạch chỉ để theo dõi, không chặn chứng từ thu chi.
 
 ---
 
@@ -16,27 +12,21 @@
 flowchart TD
     A["KTTH rà bản nháp, sửa và nhập thêm dòng"] --> B["KTTH lập phương án bù cho tuần thiếu tiền"]
     B --> C["KTTH gửi duyệt"]
-    C --> D{"Duyệt theo tuyến"}
+    C --> D{"Kế toán trưởng nhóm → CFO → Giám đốc khối → Chủ tịch"}
     D -- "Trả lại" --> A
-    D -- "Duyệt xong" --> E["Lãnh đạo theo dõi thực tế so với kế hoạch"]
-    E -- "Chủ tịch / CFO mở lại" --> A
+    D -- "Duyệt" --> E["Lãnh đạo theo dõi thực tế so với kế hoạch"]
+    E -- "Mở lại" --> A
     E --> F(["Kết thúc"])
 ```
 
-Từ ngày 20, phần mềm tự tạo bản nháp kế hoạch tháng sau cho từng công ty, đã điền sẵn các dòng tự kéo, và báo KTTH. KTTH cũng có thể tự tạo kế hoạch bất cứ lúc nào. KTTH rà từng dòng, sửa số, nhập thêm các khoản phần mềm chưa biết (thuế phải nộp, khoản thu khác…). Nếu có tuần tồn cuối âm, KTTH thêm phương án bù (giải ngân hạn mức, vay nội bộ, lùi chi, đẩy thu, xin thấu chi…) cho đủ số thiếu rồi gửi duyệt. Kế hoạch đi qua các bước duyệt theo tuyến; bị trả lại thì về KTTH sửa và gửi lại. Sau khi duyệt, trong tháng phần mềm đặt thu chi thực tế cạnh kế hoạch để theo dõi. Nếu số liệu thay đổi lớn, Chủ tịch hoặc CFO mở lại để KTTH lập lại.
+**Các trường hợp**
 
-**Tuyến duyệt**
-
-Mọi kế hoạch đi cùng một tuyến; bước nào công ty không có người giữ vai trò đó thì bỏ:
-
-| Bước | Người duyệt | Mã |
+| Trường hợp | Các bước duyệt | Mã |
 |---|---|---|
-| 1 | Kế toán trưởng nhóm của công ty (bỏ nếu công ty không có) | `ktt` |
-| 2 | CFO (luôn có) | `cfo` |
-| 3 | Giám đốc khối của công ty (bỏ nếu công ty không có) | `dir` |
-| 4 | Chủ tịch (luôn có) | `chair` |
-
-- Tuyến được xác định mỗi lần gửi.
+| Công ty có Kế toán trưởng nhóm và Giám đốc khối | Kế toán trưởng nhóm → CFO → Giám đốc khối → Chủ tịch | `ktt → cfo → dir → chair` |
+| Công ty không có Kế toán trưởng nhóm | CFO → Giám đốc khối → Chủ tịch | `cfo → dir → chair` |
+| Công ty không có Giám đốc khối | Kế toán trưởng nhóm → CFO → Chủ tịch | `ktt → cfo → chair` |
+| Công ty không có cả hai | CFO → Chủ tịch | `cfo → chair` |
 
 ## 2. Sơ đồ trạng thái
 
@@ -50,7 +40,7 @@ stateDiagram-v2
     state "Đã duyệt" as approved
     state "Bị trả lại" as returned
     [*] --> draft: Tạo
-    draft --> ktt: Gửi
+    draft --> ktt: Gửi duyệt
     ktt --> cfo: Duyệt
     cfo --> dir: Duyệt
     dir --> chair: Duyệt
@@ -61,18 +51,22 @@ stateDiagram-v2
     approved --> [*]
 ```
 
-Sơ đồ thể hiện tuyến đủ bốn bước. Ở mọi bước đang chờ, người duyệt có thể trả lại. Kế hoạch không có trạng thái hủy và không xoá được; mỗi công ty mỗi tháng chỉ có một kế hoạch.
+**Ghi chú**
 
-| Trạng thái | Ý nghĩa | Mã |
-|---|---|---|
-| Chưa lập | Công ty chưa có kế hoạch cho tháng đó (chỉ hiện trên màn hình, không lưu) | `none` |
-| Đang lập | Bản nháp do phần mềm hoặc KTTH tạo, KTTH đang rà | `draft` |
-| Chờ Kế toán trưởng | | `ktt` |
-| Chờ CFO | | `cfo` |
-| Chờ Giám đốc khối | | `dir` |
-| Chờ Chủ tịch | | `chair` |
-| Đã duyệt | Duyệt xong; dùng để theo dõi thực tế trong tháng | `approved` |
-| Bị trả lại | Người duyệt trả lại hoặc Chủ tịch / CFO mở lại; KTTH sửa và gửi lại | `returned` |
+- Sơ đồ vẽ tuyến đủ bốn bước; bước công ty không có người giữ vai trò thì bỏ qua (xem Các trường hợp).
+- Ở mọi bước đang chờ, người duyệt đều trả lại được.
+- Kế hoạch không có trạng thái hủy và không xoá được.
+
+| Trạng thái | Ý nghĩa | Mã | Mã thao tác dẫn tới |
+|---|---|---|---|
+| Chưa lập | Công ty chưa có kế hoạch cho tháng đó (chỉ hiện trên màn hình, không lưu) | `none` | – |
+| Đang lập | Bản nháp do phần mềm hoặc KTTH tạo, KTTH đang rà | `draft` | `create` · `run_daily()` |
+| Chờ Kế toán trưởng | Chờ Kế toán trưởng nhóm duyệt | `ktt` | `submit` |
+| Chờ CFO | Chờ CFO duyệt | `cfo` | `submit` · `approve` |
+| Chờ Giám đốc khối | Chờ Giám đốc khối duyệt | `dir` | `approve` |
+| Chờ Chủ tịch | Chờ Chủ tịch duyệt | `chair` | `approve` |
+| Đã duyệt | Duyệt xong; dùng để theo dõi thực tế trong tháng | `approved` | `approve` (bước Chủ tịch) |
+| Bị trả lại | Người duyệt trả lại hoặc Chủ tịch / CFO mở lại; KTTH sửa và gửi lại | `returned` | `reject` · `reopen` |
 
 ## 3. Input & Output
 
@@ -116,7 +110,7 @@ Sơ đồ thể hiện tuyến đủ bốn bước. Ở mọi bước đang ch�
 
 | Kết quả | Khi nào | Gửi cho ai / lưu ở đâu | Mã |
 |---|---|---|---|
-| Bản nháp kế hoạch tháng sau | Mỗi sáng từ ngày 20, cho công ty đang hoạt động, đã có thu chi và có KTTH, nếu chưa có kế hoạch | Báo KTTH của công ty | `run_daily()` |
+| Bản nháp kế hoạch tháng sau | Mỗi sáng (sau 6 giờ) từ ngày 20, cho công ty đang hoạt động, đã có thu chi và có KTTH, nếu chưa có kế hoạch | Báo KTTH của công ty | `run_daily()` |
 | Cân đối theo tuần | Luôn tính lại khi xem | 5 tuần: 1–7, 8–14, 15–21, 22–28, 29 đến hết tháng. Mỗi tuần: tồn đầu, thu, chi, phương án bù, tồn cuối; số thiếu nhất, tuần bắt đầu thiếu, số còn phải bù | `balance()` |
 | Xem toàn Group | Khi xem nhiều công ty | Cộng các kế hoạch, bỏ các dòng vay / cho vay nội bộ; bảng theo từng công ty | `view()` |
 | Thông báo chờ duyệt | Khi gửi và mỗi lần chuyển bước | Người duyệt của bước tiếp theo | `_notify()` |
@@ -129,49 +123,42 @@ Sơ đồ thể hiện tuyến đủ bốn bước. Ở mọi bước đang ch�
 
 ## 4. Quy tắc & Edge case
 
-*R là quy tắc luôn phải đúng. E là tình huống đặc biệt và cách phần mềm xử lý. Dấu ⚠ đánh dấu chỗ phần mềm hiện chưa làm đúng. Khi góp ý, vui lòng ghi kèm mã (ví dụ "sửa R5").*
-
 **Quy tắc**
 
-- **R1** Mỗi công ty mỗi tháng chỉ có một kế hoạch nguồn.
-- **R2** Chỉ KTTH của công ty được tạo, sửa, lấy lại số và gửi duyệt; chỉ khi kế hoạch Đang lập hoặc Bị trả lại.
-- **R3** Kế hoạch phải có ít nhất một dòng nguồn cần mới gửi duyệt được.
-- **R4** Tuần nào tồn cuối âm thì phải có phương án bù đủ số thiếu mới gửi duyệt được.
-- **R5** Chỉ nguồn có mức Chắc chắn hoặc Khả năng cao được tính vào cân đối. Nguồn Chưa chắc và hạn mức vay còn lại hiện riêng là nguồn dự phòng.
-- **R6** Dòng không ghi ngày được rải đều các tuần; phần lẻ dồn vào tuần cuối.
-- **R7** Mỗi phương án bù phải có ngày dự kiến và người chịu trách nhiệm.
-- **R8** Dòng tự kéo sửa được. "Lấy lại số tự động" chỉ thay các dòng tự kéo chưa bị sửa tay; dòng đã sửa tay và dòng nhập tay được giữ.
-- **R9** Khi xem toàn Group, các dòng vay / cho vay nội bộ giữa các công ty trong Group được bỏ ra vì triệt tiêu nhau.
-- **R10** Trả lại và mở lại phải ghi lý do ít nhất 5 ký tự.
-- **R11** Chỉ Chủ tịch hoặc CFO được mở lại kế hoạch đã duyệt.
-- **R12** Kế hoạch không chặn chứng từ thu chi; thực tế lệch kế hoạch chỉ được tô đỏ để theo dõi.
+- **R1** Mỗi công ty mỗi tháng chỉ có một kế hoạch nguồn. KTTH tự tạo được bất cứ lúc nào, không cần chờ bản nháp ngày 20.
+- **R2** Chỉ gửi duyệt được khi:
+  - Có ít nhất một dòng nguồn cần.
+  - Tuần nào tồn cuối âm thì đã có phương án bù đủ số thiếu. Chưa đủ thì phần mềm chặn và báo thiếu từ tuần nào, còn phải bù bao nhiêu.
+- **R3** Tuyến duyệt xác định lại mỗi lần gửi, theo người đang giữ vai trò ở công ty lúc đó.
+- **R4** Chỉ nguồn có mức Chắc chắn hoặc Khả năng cao được tính vào cân đối. Nguồn Chưa chắc và hạn mức vay còn lại hiện riêng là nguồn dự phòng.
+- **R5** Dòng không ghi ngày được rải đều các tuần; phần lẻ dồn vào tuần cuối.
+- **R6** Dòng tự kéo là dòng phần mềm lấy từ nghiệp vụ khác; KTTH sửa được. "Lấy lại số tự động" chỉ thay các dòng tự kéo chưa bị sửa tay; dòng đã sửa tay và dòng nhập tay được giữ. Dòng tự kéo đã bị xoá thì được kéo lại.
+- **R7** Trả lại và mở lại phải ghi lý do ít nhất 5 ký tự. Mở lại dùng khi số liệu thay đổi lớn sau khi duyệt, để KTTH lập lại.
+- **R8** Kế hoạch không chặn chứng từ thu chi; thực tế lệch kế hoạch chỉ để theo dõi.
 
 **Edge case**
 
 *Số tự kéo*
 
-- **E1** Kỳ trả nợ vay đã quá hạn từ tháng trước mà chưa chi → được kéo vào tuần đầu của tháng kế hoạch.
-- **E2** Đề nghị đang chờ có hạn ngoài tháng kế hoạch → được tính vào tuần đầu.
-- **E3** Đề nghị đã duyệt và đã thành chứng từ chi nhưng Ngân quỹ chưa chi → vẫn phải nằm trong nguồn cần. ⚠ Hiện phần mềm chỉ kéo đề nghị đang chờ duyệt, không kéo chứng từ chi đã lập mà chưa chi, nên các khoản này bị bỏ sót.
-- **E4** Tồn quỹ đầu tháng → phải là số dư dự kiến đầu tháng kế hoạch. ⚠ Hiện phần mềm lấy số dư sổ quỹ tại ngày lập (thường là ngày 20), chưa trừ các khoản còn thu chi trong phần còn lại của tháng hiện tại.
-- **E5** Kế hoạch hoá đơn đã xuất và khách đã trả một phần → chỉ phần còn phải thu được tính. ⚠ Hiện phần mềm tính toàn bộ giá trị hoá đơn, và lấy ngày dự kiến xuất làm ngày thu khi hoá đơn không ghi hạn thanh toán cụ thể (chưa cộng số ngày được nợ).
-- **E6** Hạn mức vay đã quá ngày đáo hạn → không được tính là nguồn dự phòng. ⚠ Hiện phần mềm vẫn tính phần hạn mức còn trống, không xét ngày đáo hạn của hạn mức.
-- **E7** Lịch trả nợ vay hoặc hạn mức tính lỗi → phần mềm vẫn tạo kế hoạch, bỏ qua phần đó. ⚠ Hiện không có thông báo nào, nên KTTH không biết kế hoạch đang thiếu dòng trả nợ vay.
+- **E1** Kỳ trả nợ vay đã quá hạn từ tháng trước mà chưa chi → kéo vào tuần đầu của tháng kế hoạch.
+- **E2** Đề nghị đang chờ có hạn ngoài tháng kế hoạch → tính vào tuần đầu.
+- **E3** Đề nghị đã duyệt, đã thành chứng từ chi nhưng Ngân quỹ chưa chi → phải nằm trong nguồn cần. ⚠ Hiện chỉ kéo đề nghị đang chờ duyệt, các khoản này bị bỏ sót.
+- **E4** Tồn quỹ đầu tháng → phải là số dư dự kiến đầu tháng kế hoạch. ⚠ Hiện lấy số dư sổ quỹ tại ngày lập (thường ngày 20), chưa trừ thu chi còn lại của tháng hiện tại.
+- **E5** Hoá đơn đã xuất, khách đã trả một phần → chỉ tính phần còn phải thu. ⚠ Hiện tính toàn bộ giá trị hoá đơn; hoá đơn không ghi hạn thanh toán thì lấy ngày dự kiến xuất làm ngày thu, chưa cộng số ngày được nợ.
+- **E6** Hạn mức vay đã quá ngày đáo hạn → không tính là nguồn dự phòng. ⚠ Hiện vẫn tính phần hạn mức còn trống.
+- **E7** Lịch trả nợ vay hoặc hạn mức tính lỗi → vẫn tạo kế hoạch, bỏ qua phần đó. ⚠ Hiện không báo gì, KTTH không biết kế hoạch thiếu dòng trả nợ vay.
 - **E8** Công ty chưa có kỳ lương nào → không có dòng lương; KTTH tự nhập.
-- **E9** KTTH xoá một dòng tự kéo rồi bấm "Lấy lại số tự động" → dòng đó được kéo lại (R8).
 
 *Lập, gửi và duyệt*
 
-- **E10** Phần mềm và KTTH cùng tạo kế hoạch cho một công ty, một tháng → chỉ một kế hoạch được lưu; lần tạo sau mở kế hoạch đã có (R1).
-- **E11** Ngày dự kiến của dòng nhập tay ngoài tháng kế hoạch → phần mềm chặn.
-- **E12** Gửi duyệt khi còn tuần thiếu tiền → phần mềm chặn và cho biết thiếu từ tuần nào, còn phải bù bao nhiêu (R4).
-- **E13** Bản nháp do phần mềm tự tạo → không có người tạo. ⚠ Hiện thông báo duyệt xong hoặc bị trả lại chỉ gửi cho người tạo, nên KTTH không nhận được thông báo kết quả của các kế hoạch này.
-- **E14** Chủ tịch hoặc CFO mở lại kế hoạch đã duyệt → kế hoạch về Bị trả lại kèm lý do. ⚠ Hiện phần mềm không gửi thông báo cho KTTH khi mở lại.
-- **E15** Lịch chạy không hoạt động đúng ngày 25 → Chủ tịch, CFO phải vẫn được báo. ⚠ Hiện phần mềm chỉ báo khi chạy đúng ngày 25; các ngày sau không báo bù.
+- **E9** Phần mềm và KTTH cùng tạo kế hoạch cho một công ty, một tháng → chỉ lưu một kế hoạch; lần tạo sau mở kế hoạch đã có.
+- **E10** Bản nháp do phần mềm tự tạo → KTTH phải nhận thông báo duyệt xong hoặc bị trả lại. ⚠ Hiện thông báo chỉ gửi người tạo, bản nháp tự tạo không có người tạo nên KTTH không nhận được.
+- **E11** Chủ tịch hoặc CFO mở lại kế hoạch đã duyệt → KTTH phải được báo. ⚠ Hiện không gửi thông báo.
+- **E12** Lịch chạy không hoạt động đúng ngày 25 → Chủ tịch, CFO vẫn phải được báo. ⚠ Hiện chỉ báo khi chạy đúng ngày 25, các ngày sau không báo bù.
 
 *Theo dõi thực tế*
 
-- **E16** Thực tế thu chi trong tháng → chỉ tính thu chi thật với bên ngoài. ⚠ Hiện phần mềm cộng mọi bút toán đã ghi sổ, kể cả chuyển tiền giữa các tài khoản của cùng công ty (màn hình có ghi chú điều này), nên thu và chi thực tế cùng bị đội lên.
+- **E13** Thực tế thu chi trong tháng → chỉ tính thu chi thật với bên ngoài. ⚠ Hiện cộng mọi bút toán đã ghi sổ, kể cả chuyển tiền giữa các tài khoản cùng công ty (màn hình có ghi chú), nên thu và chi thực tế cùng bị đội lên.
 
 ## 5. Phân quyền
 
@@ -185,31 +172,32 @@ Sơ đồ thể hiện tuyến đủ bốn bước. Ở mọi bước đang ch�
 | Kế toán ngân sách | Chỉ xem, mọi công ty và toàn Group | `budget` |
 | Các vai trò khác (kể cả Kiểm soát nội bộ, Ngân quỹ) | Không xem được kế hoạch nguồn | – |
 
-## 6. Thuật ngữ
+## 6. Trang chức năng
 
-| Thuật ngữ | Nghĩa | Mã |
-|---|---|---|
-| Chặn | Phần mềm không cho thực hiện tiếp và hiện rõ lý do | API trả lỗi 4xx kèm lý do; không chỉ ẩn nút |
-| Nguồn cần | Các khoản công ty phải chi trong tháng | `side='out'` |
-| Nguồn có | Tiền hiện có và các khoản dự kiến thu trong tháng | `side='in'` |
-| Phương án bù | Cách xử lý số tiền thiếu của một tuần | `side='fix'` |
-| Dòng tự kéo | Dòng phần mềm lấy từ nghiệp vụ khác; đã sửa tay thì không bị thay khi lấy lại số | `source='auto'` · `edited` |
-| Nguồn dự phòng | Nguồn Chưa chắc và hạn mức vay còn lại; hiện riêng, không tính vào cân đối | `unsure` · `reserve` |
-| Tồn cuối tuần | Tồn đầu tháng cộng thu, trừ chi, cộng phương án bù luỹ kế đến hết tuần | `close` |
-| Thiếu nhất trong tháng | Tồn cuối tuần âm nhiều nhất khi chưa tính phương án bù | `short` |
-| Còn phải bù | Tồn cuối tuần âm nhiều nhất sau khi đã tính phương án bù | `left` |
-| KTTH | Kế toán phụ trách công ty | `chief_accountant` |
-| TNCN | Thu nhập cá nhân | `pit` |
-
-## 7. Chức năng liên quan
-
-| Chức năng | Liên quan thế nào |
+| Trang | Chức năng |
 |---|---|
-| Khoản vay | Cung cấp các kỳ trả gốc, lãi trong tháng và hạn mức vay còn giải ngân được |
-| Bảng lương | Cung cấp lương thực lĩnh, bảo hiểm, thuế thu nhập cá nhân của kỳ lương gần nhất |
-| Quản lý hợp đồng | Cung cấp đợt thanh toán hợp đồng mua, đợt thu hợp đồng bán, kỳ hợp đồng định kỳ đến hạn trong tháng |
-| Đề nghị tạm ứng / thanh toán | Cung cấp các đề nghị đang chờ duyệt |
-| Thấu chi & xoá quỹ âm | Cung cấp các khoản thấu chi đã duyệt chưa xoá, đến hạn hoàn trả |
-| Xuất hoá đơn & thu tiền | Cung cấp các khoản dự kiến thu theo kế hoạch xuất hoá đơn |
-| Chứng từ thu chi | Cung cấp số dư sổ quỹ, trung bình chi khác và thu chi thực tế đã ghi sổ để so với kế hoạch |
-| Việc chờ tôi duyệt | Liệt kê kế hoạch nguồn đang chờ từng người duyệt |
+| **Tổng quan** | |
+| └ Kế hoạch nguồn tháng | Tạo, sửa dòng, lấy lại số tự động, gửi duyệt, duyệt, trả lại, mở lại, xem toàn Group, xem thực tế so với kế hoạch, xuất Excel |
+
+## 7. Tài khoản kiểm thử
+
+Mỗi người tham gia luồng cần một tài khoản có vai trò dưới đây. Tài khoản test và mật khẩu chung: [TAI-KHOAN-TEST.md](../TAI-KHOAN-TEST.md).
+
+| Người trong luồng | Vai trò cần có | Điều kiện thêm | Tài khoản test |
+|---|---|---|---|
+| Người lập kế hoạch | KTTH – Phụ trách kế toán | Được giao công ty VHS | test.ktth |
+| Kế toán trưởng nhóm | Kế toán trưởng nhóm | Được giao công ty VHS | test.kttruong |
+| CFO (duyệt, mở lại) | Giám đốc tài chính (CFO) | – | test.cfo |
+| Giám đốc khối | Giám đốc khối | Được giao công ty VHS | test.giamdoc |
+| Chủ tịch (duyệt, mở lại, nhận báo ngày 25) | Chủ tịch | – | test.chutich |
+| Người chỉ xem | Kế toán ngân sách – vay vốn | – | test.ktngansach |
+| Người không được xem | Kiểm soát nội bộ, Ngân quỹ – Thanh toán | – | test.ksnb, test.nganquy |
+| KTTH ở công ty không có Kế toán trưởng nhóm hoặc Giám đốc khối (tuyến rút gọn) | KTTH – Phụ trách kế toán | Công ty không có vai trò đó | test.ktth.mpn – công ty MPN không có Kế toán trưởng nhóm và chưa giao Giám đốc |
+
+**Kịch bản thử nhanh:**
+
+1. Đăng nhập test.ktth → Tổng quan › Kế hoạch nguồn tháng → chọn VHS, tháng 01/2027 → mở bản nháp phần mềm đã tạo từ ngày 20, chưa có thì bấm tạo. Mong đợi: có các dòng tự kéo như tồn quỹ đầu tháng, chi thường xuyên, trả nợ của hai khoản vay test nếu đến kỳ.
+2. Thêm một dòng nguồn cần nhóm "Thuế phải nộp" → Gửi duyệt. Nếu có tuần thiếu tiền, phần mềm chặn và báo thiếu từ tuần nào, còn phải bù bao nhiêu; thêm dòng phương án bù có ngày dự kiến, người chịu trách nhiệm, đủ số thiếu rồi gửi lại.
+3. test.kttruong vào Đề nghị › Việc chờ tôi duyệt → Trả lại, ghi lý do. Mong đợi: Bị trả lại; test.ktth sửa và gửi lại được.
+4. Lần lượt test.kttruong, test.cfo, test.giamdoc, test.chutich duyệt. Mong đợi: Đã duyệt.
+5. test.cfo mở lại kế hoạch, ghi lý do ít nhất 5 ký tự. Mong đợi: Bị trả lại. test.ktngansach xem được kế hoạch nhưng không sửa được; test.ksnb không thấy mục Kế hoạch nguồn tháng.

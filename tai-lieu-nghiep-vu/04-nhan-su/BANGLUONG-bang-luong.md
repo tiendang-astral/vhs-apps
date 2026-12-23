@@ -1,12 +1,8 @@
 # Bảng lương `BANGLUONG`
 
-> **Loại tài liệu:** Mô tả chức năng đang chạy · **Căn cứ:** Quy định Chủ tịch ngày 20/11/2026 và các bổ sung đến 20/12/2026; mã nguồn `Timori-Quan-tri-tai-chinh/app/services/paysheet.py`, `paycalc.py`, `accpayroll.py`, `app/modules/payroll.py`; `Timori-ke-toan-app/payroll.mjs` · **Cập nhật:** 21/12/2026
->
-> **Ký hiệu sơ đồ:** `["…"]` một bước công việc · `{"…"}` bước duyệt · khung = các bước thực hiện ở chức năng khác.
+> **Căn cứ:** Quy định Chủ tịch ngày 20/11/2026 và các bổ sung đến 20/12/2026; mã nguồn `Timori-Quan-tri-tai-chinh/app/services/paysheet.py`, `paycalc.py`, `accpayroll.py`, `app/modules/payroll.py`; `Timori-ke-toan-app/payroll.mjs` · **Cập nhật:** 22/12/2026
 
 **Mô tả:** Mỗi tháng, HCNS lập bảng lương cho từng công ty trên TIMORI ONE: chấm công, lấy ngày nghỉ đã duyệt và tạm ứng lương đã chi; phần mềm tự tính bảo hiểm, thuế TNCN và thực lĩnh từng người. Kế toán viên công ty kiểm tra xong thì bảng lương thành một chứng từ Thanh toán lương đi duyệt chi theo tuyến. Duyệt xong, phần mềm tự gửi bảng lương sang phần mềm kế toán để ghi sổ chi phí lương; Ngân quỹ chi lương cho từng người. Thông tin lương của từng nhân viên (lương, phụ cấp, người phụ thuộc, tài khoản nhận lương…) cũng khai và duyệt ở đây.
-
-**Yêu cầu kỹ thuật:** Mỗi công ty mỗi tháng chỉ có một bảng lương. Bản scan cam kết 08/CK-TNCN mỗi tệp tối đa 10 MB. Tham số tính lương (lương tối thiểu vùng, mức giảm trừ, biểu thuế…) có ngày hiệu lực và được chốt vào bảng lương lúc lập. Chưa có số liệu về khối lượng.
 
 ---
 
@@ -24,27 +20,15 @@ flowchart TD
     D --> E(["Kết thúc"])
 ```
 
-HCNS lập bảng lương của một công ty cho một tháng. Phần mềm tự đưa vào mọi người đang làm việc tại công ty trong tháng và chấm sẵn công các ngày làm việc. HCNS sửa chấm công, bấm lấy ngày nghỉ đã duyệt và tạm ứng lương đã chi, nhập thưởng, khấu trừ, rồi chọn tài khoản và ngày chi trả để gửi kế toán viên kiểm tra. Kế toán viên trả lại kèm lý do, hoặc bấm kiểm tra xong; khi đó phần mềm lập một chứng từ Thanh toán lương cho cả bảng và đưa vào tuyến duyệt chi. Khi chứng từ được duyệt tới bước Ngân quỹ, phần mềm gửi bảng lương sang phần mềm kế toán ghi sổ chi phí lương. Ngân quỹ chi xong thì bảng lương chuyển sang Đã chi lương. Bị từ chối ở bất kỳ bước nào của tuyến duyệt chi, bảng lương trở về HCNS sửa và gửi lại.
+**Các trường hợp**
 
-**Tuyến duyệt**
-
-Bảng lương qua kế toán viên kiểm tra, sau đó tuyến duyệt chi phụ thuộc vào tổng thực lĩnh của bảng lương (chi tiết từng bước ở tài liệu CHUNGTU):
-
-| Tổng thực lĩnh | Các bước duyệt | Mã |
+| Trường hợp | Các bước duyệt | Mã |
 |---|---|---|
-| Đến 200 triệu đồng | Kế toán viên kiểm tra → KTTH → Kế toán trưởng nhóm → CFO → Giám đốc khối → Ngân quỹ chi | `check → chk → ktt → ctl → dir → pay` |
-| Trên 200 triệu đồng | Kế toán viên kiểm tra → KTTH → Kế toán trưởng nhóm → CFO → KSNB → Giám đốc khối → Chủ tịch → Ngân quỹ chi | `check → chk → ktt → ctl → pre → dir → chair → pay` |
-
-- Ngưỡng 200 triệu là ngưỡng riêng cho lương, đặt trong cấu hình phần mềm.
-- Công ty chưa có Kế toán trưởng nhóm thì bỏ bước Kế toán trưởng nhóm; chưa có Giám đốc khối thì Chủ tịch duyệt thay.
-
-Thông tin lương của từng nhân viên đi theo tuyến riêng:
-
-| Người khai | Các bước duyệt | Mã |
-|---|---|---|
-| Nhân viên HCNS | Trưởng phòng HCNS → KTTH → Giám đốc khối | `hrh → ktth → dir` |
-| Trưởng phòng HCNS | KTTH → Giám đốc khối | `ktth → dir` |
-| Chủ tịch | Không cần duyệt; có hiệu lực ngay | – |
+| Bảng lương, tổng thực lĩnh đến 200 triệu đồng | Kế toán viên kiểm tra → KTTH → Kế toán trưởng nhóm → CFO → Giám đốc khối → Ngân quỹ chi | `check → chk → ktt → ctl → dir → pay` |
+| Bảng lương, tổng thực lĩnh trên 200 triệu đồng | Kế toán viên kiểm tra → KTTH → Kế toán trưởng nhóm → CFO → KSNB → Giám đốc khối → Chủ tịch → Ngân quỹ chi | `check → chk → ktt → ctl → pre → dir → chair → pay` |
+| Thông tin lương do nhân viên HCNS khai | Trưởng phòng HCNS → KTTH → Giám đốc khối | `hrh → ktth → dir` |
+| Thông tin lương do Trưởng phòng HCNS khai | KTTH → Giám đốc khối | `ktth → dir` |
+| Thông tin lương do Chủ tịch khai | Không cần duyệt; có hiệu lực ngay | – |
 | Thông tin lương của Chủ tịch | Trưởng phòng HCNS khai, có hiệu lực ngay | – |
 
 ## 2. Sơ đồ trạng thái
@@ -70,16 +54,20 @@ stateDiagram-v2
     paid --> [*]
 ```
 
-Chỉ bảng lương nháp chưa gửi lần nào mới xoá được. Bảng lương bị trả lại được sửa rồi gửi lại; mỗi lần kế toán viên kiểm tra xong là một chứng từ Thanh toán lương mới.
+**Ghi chú**
 
-| Trạng thái | Ý nghĩa | Mã |
-|---|---|---|
-| HCNS đang lập | HCNS đang chấm công, nhập số liệu | `draft` |
-| Chờ kế toán viên kiểm tra | HCNS đã gửi, chờ kế toán viên của công ty kiểm tra | `check` |
-| Đang duyệt chi | Chứng từ Thanh toán lương đang đi tuyến duyệt chi | `approving` |
-| Đã duyệt – chờ chi | Đã duyệt xong, chờ Ngân quỹ chi; bảng lương được gửi sang phần mềm kế toán ghi sổ | `approved` |
-| Đã chi lương | Ngân quỹ đã chi và ghi sổ chứng từ | `paid` |
-| Bị trả lại – HCNS sửa | Kế toán viên trả lại hoặc người duyệt chi từ chối; HCNS sửa và gửi lại | `rejected` |
+- Chỉ bảng lương nháp chưa gửi lần nào mới xoá được.
+- Mỗi lần kế toán viên kiểm tra xong là một chứng từ Thanh toán lương mới.
+- Thông tin lương của nhân viên duyệt ở Khai báo HCNS (KHAIBAO), không có trạng thái riêng ở đây.
+
+| Trạng thái | Ý nghĩa | Mã | Mã thao tác dẫn tới |
+|---|---|---|---|
+| HCNS đang lập | HCNS đang chấm công, nhập số liệu | `draft` | `create()` |
+| Chờ kế toán viên kiểm tra | HCNS đã gửi, chờ kế toán viên của công ty kiểm tra | `check` | `submit()` |
+| Đang duyệt chi | Chứng từ Thanh toán lương đang đi tuyến duyệt chi | `approving` | `check()` (kiểm tra xong) · `doc_changed()` |
+| Đã duyệt – chờ chi | Đã duyệt xong, chờ Ngân quỹ chi; bảng lương được gửi sang phần mềm kế toán ghi sổ | `approved` | `doc_changed()` (chứng từ tới bước Ngân quỹ) |
+| Đã chi lương | Ngân quỹ đã chi và ghi sổ chứng từ | `paid` | `doc_changed()` (chứng từ đã ghi sổ) |
+| Bị trả lại – HCNS sửa | Kế toán viên trả lại hoặc người duyệt chi từ chối; HCNS sửa và gửi lại | `rejected` | `check()` (`action` = `return`) · `doc_changed()` (chứng từ bị từ chối) |
 
 ## 3. Input & Output
 
@@ -147,7 +135,7 @@ Thông tin lương của từng nhân viên (HCNS khai, qua duyệt):
 | Thuế TNCN | Người không cư trú: 20%. HĐLĐ: luỹ tiến 5 bậc trên thu nhập chịu thuế trừ giảm trừ bản thân 15,5 triệu, mỗi người phụ thuộc 6,2 triệu và bảo hiểm người lao động. Loại khác: 10% khi thu nhập chịu thuế từ 2 triệu (từ 01/7/2026 là 5 triệu), trừ người có cam kết 08 | `pit` |
 | Thực lĩnh | Tổng thu nhập trừ bảo hiểm người lao động, đoàn phí, thuế, trừ tạm ứng công tác, khấu trừ khác, tạm ứng lương đã chi | `net` |
 
-Mức miễn thuế tiền ăn trưa là 730.000 đồng, từ 01/7/2026 là 1.200.000 đồng; mức tham chiếu từ 01/7/2026 là 2.530.000 đồng; lương tối thiểu vùng 2026 là 5.310.000 / 4.730.000 / 4.140.000 / 3.700.000 đồng. Biểu luỹ tiến: đến 10 triệu 5%, đến 30 triệu 10%, đến 60 triệu 20%, đến 100 triệu 30%, trên 100 triệu 35%.
+Mức miễn thuế tiền ăn trưa là 730.000 đồng, từ 01/7/2026 là 1.200.000 đồng; mức tham chiếu (mức Nhà nước công bố, dùng làm trần lương đóng BHXH, BHYT thay lương cơ sở) từ 01/7/2026 là 2.530.000 đồng; lương tối thiểu vùng 2026 là 5.310.000 / 4.730.000 / 4.140.000 / 3.700.000 đồng. Biểu luỹ tiến: đến 10 triệu 5%, đến 30 triệu 10%, đến 60 triệu 20%, đến 100 triệu 30%, trên 100 triệu 35%.
 
 **Hạch toán ở phần mềm kế toán** – khi nhận bảng lương đã duyệt, phần mềm kế toán ghi một chứng từ hạch toán tiền lương, bảo hiểm vào ngày cuối kỳ lương:
 
@@ -167,7 +155,7 @@ Khi Ngân quỹ chi, chứng từ chi ghi trả lương từng người (Nợ 33
 
 | Kết quả | Khi nào | Gửi cho ai / lưu ở đâu | Mã |
 |---|---|---|---|
-| Danh sách kiểm tra | Mỗi khi mở bảng lương đang lập hoặc chờ kiểm tra | Mức Lỗi chặn gửi; mức Cảnh báo và Thông tin để HCNS, kế toán viên xem (R10) | `checks()` |
+| Danh sách kiểm tra | Mỗi khi mở bảng lương đang lập hoặc chờ kiểm tra | Mức Lỗi chặn gửi; mức Cảnh báo và Thông tin để HCNS, kế toán viên xem (R8) | `checks()` |
 | Cờ cho người duyệt | Mỗi khi mở bảng lương | Người mới, vừa đổi tài khoản nhận lương, lương lệch hơn 10% so với tháng trước, đã nghỉ trước tháng lương, chưa có hoặc trùng tài khoản nhận lương | `_flags()` |
 | Thông báo chờ kiểm tra | Khi HCNS gửi | Kế toán viên của công ty | `_notify()` |
 | Chứng từ Thanh toán lương | Khi kế toán viên kiểm tra xong | Một chứng từ cho cả bảng, kèm danh sách từng người và ghi chú cho người duyệt (người cần kiểm tra, người không tính lương kỳ này, thưởng, tạm ứng) | `doc_payroll` |
@@ -179,56 +167,62 @@ Khi Ngân quỹ chi, chứng từ chi ghi trả lương từng người (Nợ 33
 
 ## 4. Quy tắc & Edge case
 
-*R là quy tắc luôn phải đúng. E là tình huống đặc biệt và cách phần mềm xử lý. Dấu ⚠ đánh dấu chỗ phần mềm hiện chưa làm đúng. Khi góp ý, vui lòng ghi kèm mã (ví dụ "sửa R5").*
-
 **Quy tắc**
 
-- **R1** Mỗi công ty mỗi tháng chỉ có một bảng lương.
-- **R2** Bảng lương gồm mọi người có hồ sơ nhân sự thuộc công ty đang làm việc trong tháng. Người không tính lương tại công ty kỳ này phải được đánh dấu kèm lý do.
-- **R3** Chỉ sửa bảng lương khi đang ở HCNS đang lập hoặc Bị trả lại. Hai người cùng sửa thì người lưu sau bị chặn và phải tải lại.
-- **R4** Trưởng phòng HCNS lập hoặc gửi thay khi công ty có nhân viên HCNS phải ghi lý do.
-- **R5** Tham số tính lương được chốt theo ngày cuối kỳ lương vào lúc lập bảng.
-- **R6** Ngày nghỉ lấy theo đơn nghỉ đã duyệt. Ngày chấm nghỉ có lương mà không có đơn đã duyệt bị tính nghỉ không lương; đơn đang chờ duyệt thì giữ nguyên chờ kết quả; đơn bị từ chối mà vẫn nghỉ thì tính không lương và ghi "Nghỉ không được đồng ý".
-- **R7** Tạm ứng lương đã chi trong tháng (từ Đề nghị tạm ứng lương) được trừ vào thực lĩnh; lấy lại nhiều lần vẫn đúng.
-- **R8** Trừ tạm ứng công tác không được vượt dư tạm ứng đã ghi sổ của người đó tại công ty, trừ đi phần đang nằm trên bảng lương khác chưa chi xong.
-- **R9** Lương đóng BH trên bảng phải khớp mức đóng đã duyệt ở hồ sơ nhân sự theo đúng tháng; người đang thử việc phải để hợp đồng thử việc (xem BHXH).
-- **R10** Bảng lương còn Lỗi thì không gửi được. Lỗi gồm: người đang làm việc chưa có trong bảng; người nghỉ việc còn giữ thiết bị chưa bàn giao; lệch khai báo bảo hiểm đã duyệt; chưa có thông tin lương; lương đóng BH thấp hơn lương tối thiểu vùng; lương thử việc dưới 85%; khấu trừ khác chưa ghi lý do; trừ tạm ứng vượt dư; thực lĩnh âm.
-- **R11** Người gửi không tự kiểm tra bảng lương của mình. Kế toán viên trả lại phải ghi lý do.
-- **R12** Tài khoản chi trả phải là tài khoản tiền của chính công ty.
-- **R13** Thông tin lương HCNS khai chỉ có hiệu lực khi duyệt xong; bảng lương đang lập vẫn dùng số cũ.
-- **R14** Mỗi tài khoản nhận lương và mỗi MST / CCCD chỉ thuộc một nhân viên. Tài khoản nhận lương không được trùng tài khoản của đối tác, trừ khi đối tác đó chính là nhân viên này.
-- **R15** Cam kết 08/CK-TNCN chỉ có giá trị trong năm cam kết; sang năm mới phải có bản cam kết mới hoặc bỏ chọn.
-- **R16** Phần mềm kế toán chỉ nhận bảng lương đã duyệt ở TIMORI ONE; từ khi chuyển sang lập ở TIMORI ONE, phần mềm kế toán không cho lập bảng lương và không cho sửa thông tin lương nữa.
-- **R17** Chủ tịch luôn tính đủ công, không chấm công.
-- **R18** Mọi thao tác trên bảng lương đều được ghi vào lịch sử.
+- **R1** Bảng lương tự gồm mọi người có hồ sơ nhân sự thuộc công ty đang làm việc trong tháng, chấm sẵn công các ngày làm việc. Người không tính lương tại công ty kỳ này (ví dụ lương tính ở công ty khác) thì HCNS đánh dấu "Không tính lương kỳ này" kèm lý do: không còn bị chặn, kế toán viên và người duyệt vẫn thấy cảnh báo.
+- **R2** Chỉ sửa bảng lương khi đang ở HCNS đang lập hoặc Bị trả lại. Hai người cùng sửa thì người lưu sau bị chặn và phải tải lại.
+- **R3** Tham số tính lương (lương tối thiểu vùng, mức giảm trừ, biểu thuế…) có ngày hiệu lực. Bảng lương chốt tham số theo ngày cuối kỳ lương vào lúc lập.
+- **R4** Ngày nghỉ lấy theo đơn nghỉ đã duyệt:
+  - Chấm nghỉ có lương mà không có đơn đã duyệt → tính nghỉ không lương.
+  - Đơn đang chờ duyệt → giữ nguyên, chờ kết quả.
+  - Đơn bị từ chối mà vẫn nghỉ → tính không lương, ghi "Nghỉ không được đồng ý".
+- **R5** Tạm ứng lương đã chi trong tháng (từ Đề nghị tạm ứng lương) được trừ vào thực lĩnh; lấy lại nhiều lần vẫn đúng.
+- **R6** Trừ tạm ứng công tác không vượt dư tạm ứng của người đó tại công ty. Dư tạm ứng là số tạm ứng công tác đã ghi sổ còn nợ công ty, trừ phần đang nằm trên bảng lương khác chưa chi xong.
+- **R7** Lương đóng BH trên bảng phải khớp mức đóng đã duyệt ở hồ sơ nhân sự theo đúng tháng; người đang thử việc phải để hợp đồng thử việc (xem BHXH).
+- **R8** Bảng lương còn Lỗi thì không gửi được. Lỗi gồm:
+  - Người đang làm việc chưa có trong bảng.
+  - Người nghỉ việc còn giữ thiết bị chưa bàn giao.
+  - Lệch khai báo bảo hiểm đã duyệt.
+  - Chưa có thông tin lương.
+  - Lương đóng BH thấp hơn lương tối thiểu vùng; lương thử việc dưới 85%.
+  - Khấu trừ khác chưa ghi lý do; trừ tạm ứng vượt dư; thực lĩnh âm.
+  - Không ai trong bảng có thực lĩnh.
+- **R9** Người gửi không tự kiểm tra bảng lương của mình. Kế toán viên trả lại phải ghi lý do.
+- **R10** Tuyến duyệt chi theo Các trường hợp (chi tiết từng bước ở CHUNGTU). Ngưỡng 200 triệu là ngưỡng riêng cho lương. Công ty chưa có Kế toán trưởng nhóm thì bỏ bước đó; chưa có Giám đốc khối thì Chủ tịch duyệt thay.
+- **R11** Thông tin lương HCNS khai chỉ có hiệu lực khi duyệt xong:
+  - Bảng lương đang lập vẫn dùng số cũ; người đang có thay đổi chờ duyệt thì bảng lương cảnh báo "đang dùng số cũ".
+  - Duyệt sau khi đã lập bảng → dòng trên bảng giữ số cũ; HCNS sửa tay trên dòng, hoặc xoá dòng rồi bấm "Thêm nhân viên còn thiếu" để lấy số mới.
+- **R12** Mỗi tài khoản nhận lương và mỗi MST / CCCD chỉ thuộc một nhân viên. Tài khoản nhận lương không được trùng tài khoản của đối tác, trừ khi đối tác đó chính là nhân viên này.
+- **R13** Cam kết 08 (mẫu 08/CK-TNCN) là cam kết của người chỉ có thu nhập ở một nơi, dưới mức chịu thuế, để không bị khấu trừ 10%. Cam kết chỉ có giá trị trong năm cam kết; sang năm mới phải có bản mới hoặc bỏ chọn.
+- **R14** Phần mềm kế toán chỉ nhận bảng lương đã duyệt ở TIMORI ONE. Từ khi chuyển sang lập ở TIMORI ONE, phần mềm kế toán không cho lập bảng lương, không cho sửa thông tin lương nữa.
+- **R15** Chủ tịch luôn tính đủ công, không chấm công.
+- **R16** Nộp bảo hiểm, thuế TNCN cho Nhà nước không lập ở đây mà lập ở Thanh toán đối tác.
 
 **Edge case**
 
 *Khi lập và gửi*
 
 - **E1** Người được điều chuyển công ty trong tháng → mỗi công ty tính theo khoảng ngày làm ở công ty đó, với mã nhân viên của công ty đó. Đi rồi về lại cùng công ty trong một tháng vẫn chỉ một dòng.
-- **E2** Người làm việc ở công ty nhưng lương tính ở nơi khác → HCNS bấm "Không tính lương kỳ này" và ghi lý do; không còn bị chặn, kế toán viên và người duyệt vẫn thấy cảnh báo (R2).
-- **E3** Nhân viên chưa có thông tin lương ở TIMORI ONE → khi lập bảng, phần mềm thử lấy thông tin lương đang có ở phần mềm kế toán cho những người chưa có; vẫn chưa có thì báo Lỗi (R10).
-- **E4** Thông tin lương được duyệt sau khi đã lập bảng → dòng trên bảng giữ số cũ; HCNS sửa tay trên dòng, hoặc xoá dòng rồi bấm "Thêm nhân viên còn thiếu" để lấy số mới (R13).
-- **E5** Kho thiết bị bị lỗi khi kiểm tra thiết bị chưa bàn giao → phần mềm báo Lỗi để chặn chốt lương cho an toàn.
-- **E6** Bảng lương không trích kinh phí công đoàn mà có người đóng bảo hiểm → cảnh báo để hỏi kế toán trưởng trước khi gửi.
-- **E7** Trừ tạm ứng công tác quá 30% thực lĩnh → cảnh báo cần thoả thuận của người lao động (Bộ luật Lao động Điều 102).
+- **E2** Nhân viên chưa có thông tin lương ở TIMORI ONE → khi lập bảng, phần mềm thử lấy thông tin lương đang có ở phần mềm kế toán; vẫn chưa có thì báo Lỗi (R8).
+- **E3** Kho thiết bị bị lỗi khi kiểm tra thiết bị chưa bàn giao → báo Lỗi, chặn chốt lương cho an toàn.
+- **E4** Bảng lương không trích kinh phí công đoàn mà có người đóng bảo hiểm → cảnh báo để hỏi kế toán trưởng trước khi gửi.
+- **E5** Trừ tạm ứng công tác quá 30% thực lĩnh → cảnh báo cần thoả thuận của người lao động (Bộ luật Lao động Điều 102).
 
 *Khi kiểm tra, duyệt chi và ghi sổ*
 
-- **E8** Công ty chỉ có KTTH, không có kế toán viên → KTTH vẫn kiểm tra được. ⚠ Hiện thông báo "Bảng lương chờ kiểm tra" chỉ gửi kế toán viên, KTTH không được báo.
-- **E9** Hai kế toán viên cùng bấm "Kiểm tra xong" một lúc → chỉ lần đầu có hiệu lực. ⚠ Hiện phần mềm chưa chặn trường hợp này nên có thể lập ra hai chứng từ Thanh toán lương cho cùng một bảng lương.
-- **E10** Phần mềm kế toán chưa kết nối hoặc lỗi khi gửi bảng lương → bảng lương ghi "chưa ghi sổ được"; phần mềm gửi lại ở lần đồng bộ sau.
-- **E11** Phần mềm kế toán chưa có nhân viên trên bảng lương → bên đó đồng bộ hồ sơ nhân sự rồi thử lại; vẫn thiếu thì từ chối nhận và báo tên người thiếu.
-- **E12** Tháng đó phần mềm kế toán đã có bảng lương lập riêng đang duyệt hoặc đã ghi sổ, hoặc kỳ đã khoá sổ → phần mềm kế toán từ chối nhận.
-- **E13** Bị từ chối sau khi phần mềm kế toán đã ghi sổ (ví dụ Ngân quỹ trả lại ở bước chi) → phần mềm kế toán huỷ chứng từ lương để chờ bản duyệt lại; nếu kỳ đã khoá sổ thì giữ nguyên chứng từ, ghi nhật ký để Kế toán trưởng xử lý.
-- **E14** HCNS sửa và gửi lại sau khi bị từ chối → phần mềm kế toán thay bảng cũ bằng bản mới.
+- **E6** Công ty chỉ có KTTH, không có kế toán viên → KTTH vẫn kiểm tra được. ⚠ Hiện thông báo "Bảng lương chờ kiểm tra" chỉ gửi kế toán viên, KTTH không được báo.
+- **E7** Hai kế toán viên cùng bấm "Kiểm tra xong" một lúc → chỉ lần đầu có hiệu lực. ⚠ Hiện có thể lập ra hai chứng từ Thanh toán lương cho cùng một bảng lương.
+- **E8** Phần mềm kế toán chưa kết nối hoặc lỗi khi gửi bảng lương → bảng lương ghi "chưa ghi sổ được"; phần mềm gửi lại ở lần đồng bộ sau.
+- **E9** Phần mềm kế toán chưa có nhân viên trên bảng lương → bên đó đồng bộ hồ sơ nhân sự rồi thử lại; vẫn thiếu thì từ chối nhận và báo tên người thiếu.
+- **E10** Tháng đó phần mềm kế toán đã có bảng lương lập riêng đang duyệt hoặc đã ghi sổ, hoặc kỳ đã khoá sổ → phần mềm kế toán từ chối nhận.
+- **E11** Bị từ chối sau khi phần mềm kế toán đã ghi sổ (ví dụ Ngân quỹ trả lại ở bước chi):
+  - Kỳ chưa khoá sổ → phần mềm kế toán huỷ chứng từ lương, chờ bản duyệt lại.
+  - Kỳ đã khoá sổ → giữ nguyên chứng từ, ghi nhật ký để Kế toán trưởng xử lý.
+- **E12** HCNS sửa và gửi lại sau khi bị từ chối → phần mềm kế toán thay bảng cũ bằng bản mới.
 
 *Thông tin lương*
 
-- **E15** Người đang có thay đổi thông tin lương chờ duyệt → bảng lương cảnh báo "đang dùng số cũ".
-- **E16** Số tài khoản có ghi kèm tên ngân hàng hoặc chữ → phần mềm chặn, chỉ nhận chữ số (R14).
-- **E17** Người đã có cam kết 08 từ trước nhưng chưa có bản scan → không bị chặn khi sửa mục khác; danh sách ghi "Cam kết 08 chưa có bản scan".
+- **E13** Người đã có cam kết 08 từ trước nhưng chưa có bản scan → không bị chặn khi sửa mục khác; danh sách ghi "Cam kết 08 chưa có bản scan".
 
 ## 5. Phân quyền
 
@@ -245,32 +239,43 @@ Khi Ngân quỹ chi, chứng từ chi ghi trả lương từng người (Nợ 33
 | Nhân viên | Xem ước tính tổng thu nhập, bảo hiểm trừ, thuế và thực lĩnh của chính mình; không xem lương cơ bản, phụ cấp | – |
 | Quản trị hệ thống | Không xem bảng lương và số liệu lương | `admin` |
 
-## 6. Thuật ngữ
+## 6. Trang chức năng
 
-| Thuật ngữ | Nghĩa | Mã |
-|---|---|---|
-| Chặn | Phần mềm không cho thực hiện tiếp và hiện rõ lý do | API trả lỗi 4xx kèm lý do; không chỉ ẩn nút |
-| HCNS | Hành chính nhân sự | `hr` · `hr_head` |
-| Công chuẩn | Số ngày công đủ của tháng dùng để tính tỷ lệ công | `std_days` |
-| Thông tin lương | Lương, phụ cấp, người phụ thuộc, tài khoản nhận lương… của từng nhân viên | `pay_profiles` |
-| Thực lĩnh | Số tiền nhân viên được nhận sau mọi khoản trừ | `net` |
-| Mức tham chiếu | Mức Nhà nước công bố, dùng làm trần lương đóng BHXH, BHYT (thay lương cơ sở) | `ref` |
-| Cam kết 08 | Mẫu 08/CK-TNCN: người chỉ có thu nhập ở một nơi, dưới mức chịu thuế, cam kết để không bị khấu trừ 10% | `commitment` |
-| KPCĐ | Kinh phí công đoàn 2% doanh nghiệp đóng | `c_kpcd` |
-| TNCN | Thu nhập cá nhân | `pit` |
-| Dư tạm ứng | Số tạm ứng công tác người đó còn nợ công ty | `outstanding_advance()` |
-| Chứng từ Thanh toán lương | Chứng từ chi lập từ bảng lương để duyệt chi và chi tiền | `doc_payroll` |
-| Ghi sổ | Kế toán đã ghi chứng từ vào sổ sách | `posted` |
-
-## 7. Chức năng liên quan
-
-| Chức năng | Liên quan thế nào |
+| Trang | Chức năng |
 |---|---|
-| Hồ sơ nhân sự | Cung cấp danh sách nhân viên theo công ty trả lương, ngày vào làm, thử việc, ngày nghỉ việc |
-| Thang lương & mức đóng BHXH | Cung cấp mức đóng bảo hiểm đã duyệt theo tháng; bảng lương phải khớp mức này |
-| Nghỉ phép | Cung cấp đơn nghỉ đã duyệt, chờ duyệt, bị từ chối trong tháng để điền chấm công |
-| Đề nghị tạm ứng / thanh toán | Cung cấp tạm ứng lương đã chi trong tháng và dư tạm ứng công tác để trừ vào lương |
-| Chứng từ thu chi | Nhận chứng từ Thanh toán lương, đưa qua tuyến duyệt chi và Ngân quỹ chi; báo lại cho bảng lương khi duyệt, từ chối, đã chi. Nộp bảo hiểm, thuế TNCN cho Nhà nước lập ở Thanh toán đối tác |
-| Phần mềm kế toán | Nhận bảng lương đã duyệt để ghi sổ chi phí lương, bảo hiểm, thuế; cung cấp thông tin lương cũ một lần khi chuyển sang |
-| Kho thiết bị | Cho biết người nghỉ việc còn giữ thiết bị chưa bàn giao để chặn chốt lương |
-| Dashboard Hành chính nhân sự | Hiện tổng hợp trả lương, bảo hiểm và các lần tăng lương |
+| **Nhân sự** | |
+| ├ Bảng lương | Lập, chấm công, lấy ngày nghỉ và tạm ứng, gửi kiểm tra, trả lại, kiểm tra xong, xoá, xem |
+| ├ Thông tin lương nhân viên | Khai thông tin lương, đính kèm cam kết 08, nhắc cam kết 08, lấy thông tin lương từ phần mềm kế toán |
+| └ Bàn làm việc HCNS › tab Trả lương | Xem tổng hợp trả lương theo tháng |
+| **Công việc & Nghỉ phép** | |
+| └ Việc của tôi › thẻ Thông tin lương của tôi | Xem ước tính thực lĩnh của mình |
+| **Phần mềm Kế toán – TSCĐ & Tiền lương** | |
+| └ Bảng lương | Xem bảng lương nhận từ TIMORI ONE, ghi sổ chi phí lương |
+
+## 7. Tài khoản kiểm thử
+
+Mỗi người tham gia luồng cần một tài khoản có vai trò dưới đây. Tài khoản test và mật khẩu chung: [TAI-KHOAN-TEST.md](../TAI-KHOAN-TEST.md).
+
+| Người trong luồng | Vai trò cần có | Điều kiện thêm | Tài khoản test |
+|---|---|---|---|
+| Người lập bảng lương, khai thông tin lương | Nhân viên HCNS | Được giao công ty (VHS) | test.hcns |
+| Duyệt thông tin lương bước Trưởng phòng HCNS | Trưởng phòng HCNS | Phụ trách mọi công ty | test.truonghcns |
+| Kiểm tra bảng lương | Kế toán viên | Được giao công ty | test.ketoan |
+| Duyệt thông tin lương bước KTTH; duyệt chi bước KTTH | KTTH | Được giao công ty | test.ktth |
+| Duyệt chi bước Kế toán trưởng nhóm | Kế toán trưởng nhóm | Được giao công ty | test.kttruong |
+| Duyệt chi bước CFO | Giám đốc tài chính (CFO) | – | test.cfo |
+| Duyệt chi bước KSNB (bảng trên 200 triệu) | Kiểm soát nội bộ | – | test.ksnb |
+| Duyệt thông tin lương bước cuối; duyệt chi bước Giám đốc khối | Giám đốc khối | Được giao công ty | test.giamdoc |
+| Duyệt chi bước Chủ tịch (bảng trên 200 triệu) | Chủ tịch | – | test.chutich |
+| Chi lương | Ngân quỹ – Thanh toán | – | test.nganquy |
+| Xem bảng lương đã ghi sổ ở phần mềm Kế toán | Kế toán viên | Có quyền vào phần mềm Kế toán | test.ketoan |
+| Nhân viên xem ước tính lương của mình | Nhân viên | Có thông tin lương đã duyệt | test.nhanvien |
+
+**Kịch bản thử nhanh:**
+
+1. Chuẩn bị: đăng nhập test.hcns → Nhân sự › Thông tin lương nhân viên → khai thông tin lương (lương, tài khoản nhận lương) cho test.nhanvien và test.nhanvien2 → test.truonghcns, test.ktth, test.giamdoc lần lượt duyệt ở Đề nghị › Việc chờ tôi duyệt. Công ty VHS cần có ít nhất một tài khoản ngân hàng để chọn khi chi lương (bản local đã có).
+2. Đăng nhập test.hcns → Nhân sự › Bảng lương → lập bảng lương VHS tháng này, lấy ngày nghỉ đã duyệt; người chưa có thông tin lương thì bấm "Không tính lương kỳ này…" và ghi lý do → chọn tài khoản, ngày chi → Gửi kế toán viên kiểm tra.
+3. Đăng nhập test.ketoan → Việc chờ tôi duyệt → mở bảng lương → Kiểm tra xong. Kết quả: có chứng từ Thanh toán lương ở Nghiệp vụ › Thanh toán lương.
+4. Lần lượt đăng nhập test.ktth, test.kttruong, test.cfo, test.giamdoc → Nghiệp vụ › Chứng từ chờ tôi xử lý → duyệt chứng từ (bảng dưới 200 triệu).
+5. Đăng nhập test.nganquy → Nghiệp vụ › Chứng từ chờ tôi xử lý → xác nhận đã chi, ghi số UNC. Kết quả: bảng lương chuyển "Đã chi lương"; cột Phần mềm kế toán hiện "Đã ghi sổ" hoặc báo lỗi nếu chưa kết nối.
+6. Đăng nhập test.nhanvien → Công việc & Nghỉ phép › Việc của tôi → thẻ "Thông tin lương của tôi" → Hiện số.

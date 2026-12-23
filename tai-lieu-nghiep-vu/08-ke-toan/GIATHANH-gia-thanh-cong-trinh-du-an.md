@@ -1,12 +1,8 @@
 # Giá thành công trình, dự án `GIATHANH`
 
-> **Loại tài liệu:** Mô tả chức năng đang chạy · **Căn cứ:** Thông tư 99/2025/TT-BTC; mã nguồn `Timori-ke-toan-app/costing.mjs` (kiểm thử `test-gia-thanh.mjs`) · **Cập nhật:** 21/12/2026
->
-> **Ký hiệu sơ đồ:** `["…"]` một bước công việc · `{"…"}` bước duyệt · khung = các bước thực hiện ở chức năng khác.
+> **Căn cứ:** Thông tư 99/2025/TT-BTC; mã nguồn `Timori-ke-toan-app/costing.mjs` (kiểm thử `test-gia-thanh.mjs`) · **Cập nhật:** 22/12/2026
 
 **Mô tả:** Cuối mỗi tháng, phần mềm kế toán gom chi phí sản xuất, kinh doanh (TK 621, 622, 623, 627) về từng công trình, dự án hoặc lệnh sản xuất, phân bổ phần chi phí chung chưa gắn công trình, rồi kết chuyển sang giá vốn (TK 632) hoặc nhập kho thành phẩm (TK 155) theo phương pháp đã chọn cho từng công trình. Kế toán viên xem bản tính trước, Kế toán trưởng bấm tính và ghi sổ. Kết quả là một chứng từ giá thành của tháng, bảng tính giá thành và bảng theo dõi chi phí, dở dang, lãi gộp, mức dùng dự toán của từng công trình. Bước này phải làm xong trước khi kết chuyển xác định kết quả kinh doanh.
-
-**Yêu cầu kỹ thuật:** Kỳ tính là tháng dương lịch; mỗi công ty mỗi tháng có một lần tính còn hiệu lực. Số tiền tính bằng đồng, làm tròn đến đồng; phần lẻ khi chia được dồn vào dòng cuối để tổng luôn khớp. Chưa có số liệu về số công trình hay khối lượng chứng từ mỗi tháng.
 
 ---
 
@@ -31,15 +27,7 @@ flowchart TD
     G --> H(["Kết thúc"])
 ```
 
-Kế toán khai báo công trình, dự án ở Danh mục, sau đó thiết lập cho từng mã: loại, phương pháp kết chuyển giá vốn, dự toán, ngày hoàn thành; với xưởng sản xuất thì khai báo thêm thành phẩm, hệ số, công đoạn và sản phẩm phụ. Trong tháng, kế toán ghi sổ chi phí (lương, xuất vật tư, khấu hao, chi phí khác) vào các TK chi phí sản xuất, gắn mã công trình khi chi phí thuộc rõ một công trình.
-
-Cuối tháng, kế toán viên mở màn hình Giá thành công trình, dự án, chọn tháng và tiêu thức phân bổ chi phí chung, nhập % nghiệm thu cho công trình tính theo tỷ lệ và nhập sản lượng hoàn thành, dở dang cho lệnh sản xuất. Phần mềm hiện bản tính trước cùng các lưu ý. Kế toán trưởng kiểm tra rồi bấm "Tính giá thành & ghi sổ"; phần mềm lập ngay một chứng từ giá thành đã ghi sổ. Muốn tính lại, Kế toán trưởng bỏ ghi sổ và hủy chứng từ đó rồi tính lại. Sau đó tháng được chuyển sang bước kiểm tra số liệu, kết chuyển kết quả kinh doanh và khóa sổ.
-
-Trình tự cuối tháng mà phần mềm hướng dẫn: ghi sổ đủ chứng từ → tính giá xuất kho → trích khấu hao, lương, phân bổ, dự phòng → **tính giá thành** → kiểm tra số liệu → kết chuyển kết quả kinh doanh → lập báo cáo tài chính → khóa sổ.
-
 ## 2. Sơ đồ trạng thái
-
-Đối tượng có trạng thái là **chứng từ giá thành của tháng**.
 
 ```mermaid
 stateDiagram-v2
@@ -53,15 +41,18 @@ stateDiagram-v2
     cancelled --> [*]
 ```
 
-Chứng từ giá thành được lập ở trạng thái Đã ghi sổ ngay, không qua Nháp. Khi đã hủy, chứng từ không khôi phục được; muốn có lại số liệu thì tính lại tháng đó. Chừng nào chứng từ của tháng còn ở Đã ghi sổ hoặc Nháp, tháng đó được coi là đã tính và không tính lần thứ hai được (R1).
+**Ghi chú**
 
-| Trạng thái | Ý nghĩa | Mã |
-|---|---|---|
-| Đã ghi sổ | Kết quả tính giá thành đã vào sổ sách; số dư TK 154, 155, 632 đã thay đổi | `posted` |
-| Nháp | Kế toán trưởng đã bỏ ghi sổ, thường để chuẩn bị hủy và tính lại; bút toán tạm thời không có trong sổ | `draft` |
-| Đã hủy | Kết quả tính tháng đó không còn hiệu lực; tháng được tính lại | `cancelled` |
+- Đối tượng có trạng thái là chứng từ giá thành của tháng. Chứng từ được lập ở Đã ghi sổ ngay, không qua Nháp.
+- Đã hủy thì không khôi phục được; muốn có lại số liệu thì tính lại tháng đó.
+- Chứng từ còn ở Đã ghi sổ hoặc Nháp thì tháng được coi là đã tính (R1).
+- Mỗi công trình, dự án còn có trạng thái riêng Đang làm hoặc Hoàn thành (xem bảng Input), dùng cho phương pháp Hoàn thành bàn giao.
 
-Mỗi công trình, dự án còn có trạng thái riêng là Đang làm hoặc Hoàn thành (xem bảng Input), dùng để quyết định kết chuyển giá vốn với phương pháp Hoàn thành bàn giao.
+| Trạng thái | Ý nghĩa | Mã | Mã thao tác dẫn tới |
+|---|---|---|---|
+| Đã ghi sổ | Kết quả tính giá thành đã vào sổ sách; số dư TK 154, 155, 632 đã thay đổi | `posted` | `run()` · `post` |
+| Nháp | Kế toán trưởng đã bỏ ghi sổ, thường để chuẩn bị hủy và tính lại; bút toán tạm thời không có trong sổ | `draft` | `unpost` |
+| Đã hủy | Kết quả tính tháng đó không còn hiệu lực; tháng được tính lại | `cancelled` | `cancel` |
 
 ## 3. Input & Output
 
@@ -85,7 +76,7 @@ Mỗi công trình, dự án còn có trạng thái riêng là Đang làm hoặc
 
 | Trường | Bắt buộc | Ràng buộc | Mã |
 |---|---|---|---|
-| Tháng | Có | Dạng năm-tháng; mọi bút toán ghi ngày cuối tháng | `period` |
+| Tháng | Có | Tháng dương lịch, dạng năm-tháng; mọi bút toán ghi ngày cuối tháng; ngày cuối tháng không thuộc kỳ đã khóa sổ (R10) | `period` |
 | Tiêu thức phân bổ chi phí chung | Có | Chi phí trực tiếp (mặc định), Chi phí nguyên vật liệu trực tiếp, Chi phí nhân công trực tiếp, hoặc Doanh thu trong kỳ | `basis` |
 | % nghiệm thu | Với công trình theo % nghiệm thu | Từ 0 đến 100; bỏ trống là 0 | `percents` |
 | Sản lượng hoàn thành | Với lệnh sản xuất | Số lượng từng thành phẩm; hệ số, đơn giá sản phẩm phụ không nhập thì lấy theo thiết lập | `production[].items` |
@@ -120,79 +111,71 @@ Mỗi công trình, dự án còn có trạng thái riêng là Đang làm hoặc
 | Thẻ tính giá thành | Với mỗi lệnh sản xuất | Theo khoản mục: dở dang đầu kỳ, phát sinh, dở dang cuối kỳ, tổng giá thành, trừ sản phẩm phụ, giá thành sản phẩm chính và giá thành đơn vị từng thành phẩm; có bảng từng công đoạn với quy trình phân bước | `el` · `products` · `stages_detail` |
 | Lưu ý khi tính | Trong bản tính trước và sau khi ghi sổ | Màn hình Giá thành; không chặn việc tính (xem Edge case) | `warnings` |
 | Bảng theo dõi công trình, dự án | Theo kỳ bất kỳ | Dở dang đầu kỳ, chi phí từng TK, nhận và chuyển công đoạn, nhập kho, kết chuyển giá vốn, dở dang cuối kỳ, doanh thu, lãi gộp, % dự toán đã dùng; xuất CSV và in được | `GET /api/costing/report` |
-| Kết quả kiểm tra số liệu | Khi xem Kiểm tra số liệu | Năm điểm kiểm tra ở mục 4 (E19–E23); cũng được gửi sang TIMORI ONE | `checks()` |
+| Kết quả kiểm tra số liệu | Khi xem Kiểm tra số liệu | Năm điểm kiểm tra ở mục 4 (E14–E18); cũng được gửi sang TIMORI ONE | `checks()` |
 | Nhật ký | Mỗi lần tính và mỗi lần sửa thiết lập công trình | Ai làm, lúc nào, trước và sau | `audit()` |
 
 ## 4. Quy tắc & Edge case
 
-*R là quy tắc luôn phải đúng. E là tình huống đặc biệt và cách phần mềm xử lý. Dấu ⚠ đánh dấu chỗ phần mềm hiện chưa làm đúng. Khi góp ý, vui lòng ghi kèm mã (ví dụ "sửa R5").*
-
 **Quy tắc**
 
-- **R1** Mỗi công ty mỗi tháng chỉ có một lần tính giá thành còn hiệu lực; muốn tính lại phải bỏ ghi sổ và hủy chứng từ giá thành của tháng đó trước.
-- **R2** Chỉ Kế toán trưởng (hoặc Quản trị) được tính và ghi sổ giá thành.
-- **R3** Phần mềm chỉ lấy chứng từ đã ghi sổ đến ngày cuối tháng; chứng từ nháp và đã hủy không được tính.
+- **R1** Mỗi công ty mỗi tháng chỉ có một lần tính giá thành còn hiệu lực. Tính lại khi tháng đã có chứng từ giá thành chưa hủy (kể cả đã bỏ ghi sổ về Nháp) thì bị chặn, kèm số chứng từ cần hủy trước.
+- **R2** Trình tự cuối tháng: ghi sổ đủ chứng từ → tính giá xuất kho → trích khấu hao, lương, phân bổ, dự phòng → tính giá thành → kiểm tra số liệu → kết chuyển kết quả kinh doanh → lập báo cáo tài chính → khóa sổ.
+- **R3** Chỉ lấy chứng từ đã ghi sổ đến ngày cuối tháng; chứng từ nháp và đã hủy không được tính.
 - **R4** Chi phí trên TK 621, 622, 623, 627 có gắn mã công trình được kết chuyển toàn bộ số dư vào TK 154 của đúng công trình đó.
-- **R5** Chi phí chung không gắn công trình được phân bổ hết cho các công trình có số liệu tiêu thức lớn hơn 0, theo tỷ trọng số liệu đó; phần lẻ dồn vào công trình cuối.
-- **R6** Tiêu thức Doanh thu chỉ lấy doanh thu phát sinh trong tháng, không tính bút toán kết chuyển.
-- **R7** Số dư 154 của công trình được chuyển sang giá vốn theo phương pháp của công trình (bảng Theo loại).
-- **R8** % nghiệm thu áp dụng trên toàn bộ chi phí đang có của công trình trong tháng (dở dang hiện có cộng phát sinh và phần phân bổ), không phải trên dự toán hay giá trị hợp đồng.
-- **R9** Giá vốn ghi vào TK 632 có cùng đuôi với TK doanh thu ghi nhiều nhất của công trình (ví dụ doanh thu 51134 thì giá vốn 63234); không có TK tương ứng thì dùng TK giá vốn mặc định.
-- **R10** Giá thành lệnh sản xuất bằng dở dang đầu kỳ cộng chi phí trong kỳ, trừ dở dang cuối kỳ và giá trị sản phẩm phụ; phần còn lại chia cho các thành phẩm theo sản lượng nhân hệ số.
-- **R11** Khi đánh giá dở dang, nguyên vật liệu và chi phí công đoạn trước được tính đủ cho sản phẩm dở dang; nhân công, máy thi công và chi phí chung chỉ tính theo % hoàn thành.
-- **R12** Dở dang đầu kỳ theo khoản mục lấy từ lần tính gần nhất trước đó; nếu lệch với số dư 154 thì chia lại theo tỷ lệ cũ, nếu chưa từng tính thì coi toàn bộ là nguyên vật liệu.
-- **R13** Giá trị sản phẩm phụ được trừ khỏi tổng giá thành theo tỷ trọng từng khoản mục.
-- **R14** Chứng từ giá thành do phần mềm lập: không được lập hay sửa tay, và không khôi phục được sau khi hủy.
-- **R15** Không tính được giá thành cho tháng mà ngày cuối tháng thuộc kỳ đã khóa sổ.
-- **R16** Kết chuyển kết quả kinh doanh không đụng tới TK 621, 622, 623, 627; số dư các TK này chỉ được xử lý qua tính giá thành.
-- **R17** Công trình chuyển sang Hoàn thành phải có ngày hoàn thành, bàn giao.
-- **R18** Mọi lần tính giá thành và mọi lần sửa thiết lập công trình đều được ghi vào nhật ký.
+- **R5** Chi phí chung (chi phí sản xuất không gắn mã công trình) được phân bổ theo tiêu thức đã chọn:
+  - Phân bổ hết cho các công trình có số liệu tiêu thức lớn hơn 0, theo tỷ trọng số liệu đó.
+  - Tiêu thức Doanh thu chỉ lấy doanh thu phát sinh trong tháng, không tính bút toán kết chuyển.
+  - Tiêu thức không có số liệu (ví dụ chọn Doanh thu mà tháng chưa có doanh thu) thì bị chặn, kèm số tiền chưa phân bổ và gợi ý chọn tiêu thức khác hoặc gắn mã công trình.
+  - Số tiền làm tròn đến đồng; phần lẻ khi chia dồn vào dòng cuối để tổng luôn khớp.
+- **R6** % nghiệm thu áp dụng trên toàn bộ chi phí đang có của công trình trong tháng (dở dang hiện có cộng phát sinh và phần phân bổ), không phải trên dự toán hay giá trị hợp đồng.
+- **R7** Giá vốn ghi vào TK 632 có cùng đuôi với TK doanh thu ghi nhiều nhất của công trình (ví dụ doanh thu 51134 thì giá vốn 63234); không có TK tương ứng thì dùng TK giá vốn mặc định.
+- **R8** Lệnh sản xuất:
+  - Giá thành bằng dở dang đầu kỳ cộng chi phí trong kỳ, trừ dở dang cuối kỳ và giá trị sản phẩm phụ; phần còn lại chia cho các thành phẩm theo sản lượng nhân hệ số.
+  - Khi đánh giá dở dang, nguyên vật liệu và chi phí công đoạn trước được tính đủ cho sản phẩm dở dang; nhân công, máy thi công và chi phí chung chỉ tính theo % hoàn thành.
+  - Dở dang đầu kỳ theo khoản mục lấy từ lần tính gần nhất trước đó; lệch với số dư 154 thì chia lại theo tỷ lệ cũ; chưa từng tính thì coi toàn bộ là nguyên vật liệu.
+  - Giá trị sản phẩm phụ (sản phẩm thu hồi kèm theo, ví dụ phế liệu tái chế) được trừ khỏi tổng giá thành theo tỷ trọng từng khoản mục. Lớn hơn tổng giá thành thì bị chặn, nhắc kiểm tra số lượng, đơn giá ước tính.
+- **R9** Chứng từ giá thành chỉ do phần mềm lập; không được lập hay sửa tay.
+- **R10** Không tính được giá thành cho tháng mà ngày cuối tháng thuộc kỳ đã khóa sổ; bị chặn kèm hướng dẫn đề nghị mở lại kỳ.
+- **R11** Kết chuyển kết quả kinh doanh không đụng tới TK 621, 622, 623, 627; số dư các TK này chỉ được xử lý qua tính giá thành. Kết chuyển khi chưa tính giá thành vẫn chạy, bỏ qua các TK này và báo các TK còn số dư. ⚠ Hiện chỉ báo sau khi đã lập chứng từ kết chuyển, không chặn trước.
 
 **Edge case**
 
 *Khi tính giá thành*
 
-- **E1** Tháng đã có chứng từ giá thành còn hiệu lực mà bấm tính lại → phần mềm chặn và cho biết số chứng từ cần hủy trước (R1).
-- **E2** Kế toán viên gọi lệnh tính → phần mềm chặn; trên màn hình, kế toán viên chỉ thấy bản tính trước và nhắc báo Kế toán trưởng (R2).
-- **E3** Tháng không có chi phí sản xuất cần kết chuyển hay giá vốn cần ghi → phần mềm chặn và báo không có gì để tính.
-- **E4** Có chi phí chung nhưng tiêu thức đã chọn không có số liệu (ví dụ chọn Doanh thu mà tháng chưa có doanh thu) → phần mềm chặn, cho biết số tiền chưa phân bổ và gợi ý chọn tiêu thức khác hoặc gắn mã công trình (R5).
-- **E5** Hệ thống tài khoản của công ty thiếu TK 154 hoặc 632 → phần mềm chặn.
-- **E6** Ngày cuối tháng thuộc kỳ đã khóa sổ → phần mềm chặn và hướng dẫn đề nghị mở lại kỳ (R15).
-- **E7** Công ty chưa được Chủ tịch duyệt khai báo hoặc bị từ chối → phần mềm chặn mọi thao tác ghi, kể cả tính giá thành.
-- **E8** Công ty đang tạm ngừng kinh doanh trong tháng → vẫn tính được, vì chỉ Kế toán trưởng được chạy nghiệp vụ tự động trong thời gian ngừng.
+- **E1** Tháng không có chi phí sản xuất cần kết chuyển hay giá vốn cần ghi → chặn và báo không có gì để tính.
+- **E2** Hệ thống tài khoản của công ty thiếu TK 154 hoặc 632 → chặn.
+- **E3** Công ty chưa được Chủ tịch duyệt khai báo hoặc bị từ chối → chặn mọi thao tác ghi, kể cả tính giá thành.
+- **E4** Công ty đang tạm ngừng kinh doanh trong tháng → vẫn tính được, vì chỉ Kế toán trưởng được chạy nghiệp vụ tự động trong thời gian ngừng.
 
 *Lưu ý hiện trong bản tính, không chặn*
 
-- **E9** TK chi phí của một công trình có số dư Có (ví dụ ghi giảm chi phí lớn hơn chi phí) → phần mềm không kết chuyển khoản đó và nhắc kiểm tra bút toán; số dư này còn lại trên TK chi phí (E19).
-- **E10** Chi phí chung có số dư Có → không phân bổ và có lưu ý.
-- **E11** Công trình Hoàn thành bàn giao đã đánh dấu Hoàn thành nhưng ngày hoàn thành sau cuối tháng → chưa kết chuyển giá vốn, có lưu ý.
-- **E12** Công trình theo % nghiệm thu có doanh thu trong tháng nhưng chưa nhập % → không kết chuyển giá vốn, có lưu ý.
-- **E13** Mã có phương pháp Công đoạn nhưng chưa gắn vào lệnh sản xuất nào → chi phí để dở dang, có lưu ý.
-- **E14** Lệnh sản xuất chưa nhập sản lượng hoàn thành, hoặc công đoạn tuần tự chưa nhập số bán thành phẩm chuyển đi → toàn bộ chi phí để dở dang, có lưu ý.
-- **E15** Chọn quy trình phân bước nhưng chưa khai báo công đoạn trước → tính như một công đoạn, có lưu ý.
-- **E16** Thành phẩm đang theo dõi ở TK kho khác 155 → vẫn nhập kho vào TK của mặt hàng, có lưu ý nên dùng 155.
+- **E5** TK chi phí của một công trình có số dư Có (ví dụ ghi giảm chi phí lớn hơn chi phí) → không kết chuyển khoản đó và nhắc kiểm tra bút toán; số dư này còn lại trên TK chi phí (E14).
+- **E6** Chi phí chung có số dư Có → không phân bổ và có lưu ý.
+- **E7** Công trình Hoàn thành bàn giao đã đánh dấu Hoàn thành nhưng ngày hoàn thành sau cuối tháng → chưa kết chuyển giá vốn, có lưu ý.
+- **E8** Công trình theo % nghiệm thu có doanh thu trong tháng nhưng chưa nhập % → không kết chuyển giá vốn, có lưu ý.
+- **E9** Mã có phương pháp Công đoạn nhưng chưa gắn vào lệnh sản xuất nào → chi phí để dở dang, có lưu ý.
+- **E10** Lệnh sản xuất chưa nhập sản lượng hoàn thành, hoặc công đoạn tuần tự chưa nhập số bán thành phẩm chuyển đi → toàn bộ chi phí để dở dang, có lưu ý.
+- **E11** Chọn quy trình phân bước nhưng chưa khai báo công đoạn trước → tính như một công đoạn, có lưu ý.
+- **E12** Thành phẩm đang theo dõi ở TK kho khác 155 → vẫn nhập kho vào TK của mặt hàng, có lưu ý nên dùng 155.
 
 *Sản xuất*
 
-- **E17** Giá trị sản phẩm phụ lớn hơn tổng giá thành → phần mềm chặn và nhắc kiểm tra số lượng, đơn giá ước tính (R13).
-- **E18** Thành phẩm, sản phẩm phụ hoặc công đoạn không thuộc công ty → phần mềm chặn. Giá trị dở dang theo kiểm kê lớn hơn tổng chi phí → phần mềm lấy bằng tổng chi phí.
+- **E13** Thành phẩm, sản phẩm phụ hoặc công đoạn không thuộc công ty → chặn. Giá trị dở dang theo kiểm kê lớn hơn tổng chi phí → lấy bằng tổng chi phí.
 
 *Kiểm tra số liệu sau khi tính*
 
-- **E19** Cuối tháng TK 621, 622, 623, 627 vẫn còn số dư → mức Lỗi "Chưa phân bổ chi phí sản xuất". Kiểm tra theo từng tháng trọn vẹn trong kỳ xem.
-- **E20** Công trình đã Hoàn thành mà TK 154 còn số dư → mức Cảnh báo.
-- **E21** Chi phí lũy kế vượt dự toán → mức Cảnh báo, kèm % dự toán đã dùng.
-- **E22** Công trình có doanh thu trong kỳ mà chưa có giá vốn → mức Thông tin.
-- **E23** TK 154 có số dư không gắn mã công trình → mức Cảnh báo.
+- **E14** Cuối tháng TK 621, 622, 623, 627 vẫn còn số dư → mức Lỗi "Chưa phân bổ chi phí sản xuất". Kiểm tra theo từng tháng trọn vẹn trong kỳ xem.
+- **E15** Công trình đã Hoàn thành mà TK 154 còn số dư → mức Cảnh báo.
+- **E16** Chi phí lũy kế vượt dự toán → mức Cảnh báo, kèm % dự toán đã dùng.
+- **E17** Công trình có doanh thu trong kỳ mà chưa có giá vốn → mức Thông tin.
+- **E18** TK 154 có số dư không gắn mã công trình → mức Cảnh báo.
 
-*Sửa sai và thứ tự cuối kỳ*
+*Sửa sai*
 
-- **E24** Kết chuyển kết quả kinh doanh khi chưa tính giá thành → kết chuyển vẫn chạy, bỏ qua TK 621–627 và báo các TK còn số dư (R16). ⚠ Hiện phần mềm chỉ báo sau khi đã lập chứng từ kết chuyển, không chặn trước.
-- **E25** Ghi thêm chứng từ chi phí, hoặc tính lại giá xuất kho, vào tháng đã tính giá thành → phần chênh còn trên TK chi phí và bị báo ở E19; phải hủy chứng từ giá thành rồi tính lại. ⚠ Hiện phần mềm không nhắc ngay lúc ghi chứng từ hay tính giá xuất kho rằng tháng đó đã tính giá thành.
-- **E26** Hủy chứng từ giá thành của một tháng khi tháng sau đã tính → phải buộc tính lại các tháng sau, vì dở dang đầu kỳ tháng sau dựa trên tháng này (R12). ⚠ Hiện phần mềm cho hủy và tính lại riêng tháng đó mà không chặn hay cảnh báo; các tháng sau giữ số cũ.
-- **E27** Kế toán viên đổi phương pháp, trạng thái Hoàn thành hoặc ngày hoàn thành của công trình → thay đổi có hiệu lực từ lần tính tiếp theo, không làm đổi kết quả các tháng đã tính; có ghi nhật ký (R18).
-- **E28** Bỏ ghi sổ chứng từ giá thành nhưng chưa hủy → tháng vẫn bị coi là đã tính; chỉ ghi sổ lại hoặc hủy được (R1).
-- **E29** Nhập dữ liệu sai dạng vào bản tính trước (ví dụ % nghiệm thu không phải số) → phần mềm coi như chưa nhập. ⚠ Hiện bản tính trước không báo lỗi nhập, người dùng có thể tưởng đã nhập.
+- **E19** Ghi thêm chứng từ chi phí, hoặc tính lại giá xuất kho, vào tháng đã tính giá thành → phần chênh còn trên TK chi phí và bị báo ở E14; phải hủy chứng từ giá thành rồi tính lại. ⚠ Hiện không nhắc ngay lúc ghi chứng từ hay tính giá xuất kho rằng tháng đó đã tính giá thành.
+- **E20** Hủy chứng từ giá thành của một tháng khi tháng sau đã tính → phải buộc tính lại các tháng sau, vì dở dang đầu kỳ tháng sau dựa trên tháng này (R8). ⚠ Hiện cho hủy và tính lại riêng tháng đó mà không chặn hay cảnh báo; các tháng sau giữ số cũ.
+- **E21** Kế toán viên đổi phương pháp, trạng thái Hoàn thành hoặc ngày hoàn thành của công trình → có hiệu lực từ lần tính tiếp theo, không làm đổi kết quả các tháng đã tính.
+- **E22** Nhập dữ liệu sai dạng vào bản tính trước (ví dụ % nghiệm thu không phải số) → coi như chưa nhập. ⚠ Hiện bản tính trước không báo lỗi nhập, người dùng có thể tưởng đã nhập.
 
 ## 5. Phân quyền
 
@@ -206,35 +189,29 @@ Quyền theo vai trò ở phần mềm kế toán, chỉ trong các công ty ng�
 | Chỉ xem | Xem bản tính trước và bảng theo dõi | `viewer` |
 | Hành chính nhân sự | Không vào được màn hình giá thành; chỉ đọc danh mục công trình | `hcns` |
 
-## 6. Thuật ngữ
+## 6. Trang chức năng
 
-| Thuật ngữ | Nghĩa | Mã |
-|---|---|---|
-| Chặn | Phần mềm không cho thực hiện tiếp và hiện rõ lý do | API trả lỗi 4xx kèm lý do; không chỉ ẩn nút |
-| Công trình, dự án | Đối tượng tập hợp chi phí: công trình xây lắp, hợp đồng dịch vụ, lệnh sản xuất hoặc công đoạn sản xuất | `projects` |
-| Chi phí sản xuất | Chi phí nguyên vật liệu trực tiếp (621), nhân công trực tiếp (622), sử dụng máy thi công (623), sản xuất chung (627) | `POOLS` |
-| Chi phí chung | Chi phí sản xuất ghi sổ mà không gắn mã công trình, phải phân bổ | `pid = null` |
-| Tiêu thức phân bổ | Căn cứ để chia chi phí chung cho các công trình | `basis` |
-| Dở dang | Chi phí đã bỏ ra nhưng chưa thành giá vốn hay thành phẩm, nằm trên TK 154 | `wip` |
-| Khoản mục | Các nhóm chi phí trong thẻ tính giá thành: nguyên vật liệu, nhân công, máy thi công, sản xuất chung, chi phí công đoạn trước | `ELEMENTS` |
-| Sản lượng hoàn thành tương đương | Quy đổi sản phẩm dở dang thành sản phẩm hoàn thành theo % hoàn thành | `equivalent` |
-| Hệ số | Tỷ lệ quy đổi các thành phẩm về sản phẩm chuẩn, hoặc giá thành định mức khi tính theo tỷ lệ | `coef` |
-| Bán thành phẩm | Sản phẩm xong một công đoạn, chuyển sang công đoạn sau | `btp` |
-| Sản phẩm phụ | Sản phẩm thu hồi kèm theo (ví dụ phế liệu tái chế), được trừ khỏi giá thành theo đơn giá ước tính | `byproducts` |
-| Chứng từ giá thành | Chứng từ do phần mềm lập khi tính giá thành tháng | loại `GT` |
-| Ghi sổ | Đưa chứng từ vào sổ sách; từ đó số dư tài khoản thay đổi | `posted` |
-| Khóa sổ | Kế toán trưởng chốt sổ đến một ngày; không ai được thêm, sửa chứng từ từ ngày đó trở về trước | `locked_until` |
-
-## 7. Chức năng liên quan
-
-| Chức năng | Liên quan thế nào |
+| Trang | Chức năng |
 |---|---|
-| Danh mục công trình, dự án | Cung cấp mã và tên công trình để gắn vào chi phí, doanh thu và để thiết lập giá thành |
-| Chứng từ kế toán | Cung cấp chi phí sản xuất và doanh thu theo công trình; nhận chứng từ giá thành do nghiệp vụ này lập; quy định bỏ ghi sổ, hủy chứng từ |
-| Lương, Khấu hao và phân bổ tài sản cố định | Ghi chi phí nhân công, khấu hao vào các TK chi phí sản xuất; phải chạy xong trước khi tính giá thành |
-| Kho (tính giá xuất kho bình quân) | Cung cấp giá trị vật tư xuất dùng cho sản xuất; phải tính trước giá thành. Nhận thành phẩm và sản phẩm phụ nhập kho theo giá thành để tính giá vốn khi bán |
-| Kết chuyển và khóa sổ | Chạy sau giá thành; bỏ qua TK 621–627 và báo nếu còn số dư; khóa sổ chặn tính lại các tháng đã khóa |
-| Kiểm tra số liệu | Hiện năm điểm kiểm tra của giá thành cùng các phân hệ khác |
-| Kiểm tra kế toán hằng tuần (TIMORI ONE) | Nhận kết quả kiểm tra số liệu, trong đó có các lỗi và cảnh báo về giá thành |
-| Báo cáo tài chính | Lấy số dư TK 154, 155 và giá vốn 632 sau khi tính giá thành |
-| Tạm ngừng kinh doanh | Trong thời gian ngừng, chỉ Kế toán trưởng được chạy nghiệp vụ tự động như tính giá thành |
+| **Cuối kỳ** (phần mềm Kế toán) | |
+| ├ Giá thành công trình, dự án › tab Tính giá thành tháng | Xem bản tính trước, Nhập % nghiệm thu và sản lượng, Tính giá thành & ghi sổ |
+| └ Giá thành công trình, dự án › tab Theo dõi công trình, dự án | Thiết lập giá thành từng mã; Xem chi phí, dở dang, lãi gộp, mức dùng dự toán; In, Xuất CSV |
+
+## 7. Tài khoản kiểm thử
+
+Mỗi người tham gia luồng cần một tài khoản có vai trò dưới đây. Tài khoản test và mật khẩu chung: [TAI-KHOAN-TEST.md](../TAI-KHOAN-TEST.md). Vai trò ghi theo phần mềm Kế toán (do TIMORI ONE cấp khi đăng nhập chung), trừ các bước làm ở TIMORI ONE. Mọi tài khoản test được giao công ty VHS; thử ở công ty VHS.
+
+| Người trong luồng | Vai trò cần có | Điều kiện thêm | Tài khoản test |
+|---|---|---|---|
+| Kế toán khai báo công trình, thiết lập giá thành, ghi chi phí | Kế toán viên | – | test.ketoan |
+| Kế toán viên xem bản tính trước, nhập % nghiệm thu, sản lượng | Kế toán viên | – | test.ketoan |
+| Kế toán trưởng tính và ghi sổ; bỏ ghi sổ, hủy để tính lại | Kế toán trưởng | – | test.kttruong hoặc test.ktth |
+| Người chỉ xem | Chỉ xem | – | test.cfo |
+
+**Kịch bản thử nhanh:**
+
+1. Chuẩn bị: đăng nhập phần mềm Kế toán bằng test.ketoan, chọn VHS. Ở Danh mục › Công trình, dự án thêm mã CT-TEST. Ở Cuối kỳ › Giá thành công trình, dự án, tab Theo dõi công trình, dự án, mở thiết lập của CT-TEST: Loại Dịch vụ, phương pháp "Dịch vụ: kết chuyển toàn bộ chi phí trong kỳ".
+2. test.ketoan lập và ghi sổ chứng từ ngày 10/12/2026: Nợ 621 gắn mã CT-TEST, Có 331 một nhà cung cấp trong danh mục, 10.000.000 đ.
+3. test.ketoan mở tab Tính giá thành tháng, chọn tháng 12/2026, tiêu thức "Chi phí trực tiếp". Mong đợi: bản tính trước có CT-TEST 10.000.000 đ; không có nút "Tính giá thành & ghi sổ".
+4. Đăng nhập test.kttruong, cùng tab, bấm "Tính giá thành & ghi sổ". Mong đợi: một chứng từ giá thành tháng 12 đã ghi sổ, chi phí của CT-TEST chuyển sang giá vốn (632, hoặc 6328 nếu VHS đã mở TK con của 632); tab Theo dõi công trình, dự án cập nhật số liệu.
+5. test.kttruong bấm tính lại tháng 12. Mong đợi: bị chặn vì tháng đã có lần tính còn hiệu lực; bỏ ghi sổ và hủy chứng từ giá thành ở Nghiệp vụ › Chứng từ thì tính lại được.

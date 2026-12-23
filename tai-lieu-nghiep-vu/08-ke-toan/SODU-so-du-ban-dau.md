@@ -1,12 +1,8 @@
 # Số dư ban đầu `SODU`
 
-> **Loại tài liệu:** Mô tả chức năng đang chạy · **Căn cứ:** mã nguồn `Timori-ke-toan-app/opening.mjs`; `test-so-du-ban-dau.mjs` · **Cập nhật:** 21/12/2026
->
-> **Ký hiệu sơ đồ:** `["…"]` một bước công việc · `{"…"}` bước duyệt · khung = các bước thực hiện ở chức năng khác.
+> **Căn cứ:** mã nguồn `Timori-ke-toan-app/opening.mjs`; `test-so-du-ban-dau.mjs` · **Cập nhật:** 22/12/2026
 
 **Mô tả:** Khi một công ty bắt đầu dùng phần mềm kế toán, kế toán khai ngày bắt đầu và nhập số dư tại ngày đó theo từng nhóm: số dư tài khoản, tiền ngân hàng và quỹ, công nợ khách hàng, nhà cung cấp, nhân viên, tồn kho, vốn góp theo từng cổ đông. Công cụ dụng cụ, tài sản cố định và chi phí trả trước lấy từ sổ tài sản. Tất cả hợp thành một chứng từ số dư đầu kỳ. Kế toán trưởng kiểm tra rồi ghi sổ; khi ghi sổ, số dư đầu của từng tài khoản ngân hàng, quỹ được chuyển cho TIMORI ONE để chặn âm quỹ và đối chiếu sao kê.
-
-**Yêu cầu kỹ thuật:** Mỗi nhóm nhập tối đa 20.000 dòng. Màn hình tổng quan hiện tình trạng số dư ban đầu của mọi công ty người dùng được giao. Chưa có số liệu về khối lượng.
 
 ---
 
@@ -20,13 +16,11 @@ flowchart TD
     end
     C --> D
     B --> D{"Kế toán trưởng kiểm tra, ghi sổ"}
-    D -- "Còn lỗi" --> B
+    D -- "Còn lỗi: sửa lại" --> B
     D -- "Ghi sổ" --> E(["Kết thúc"])
-    E -. "Cần sửa" .-> F["Kế toán trưởng bỏ ghi sổ để sửa"]
+    E -. "Bỏ ghi sổ để sửa" .-> F["Kế toán trưởng bỏ ghi sổ"]
     F --> B
 ```
-
-Kế toán viên khai ngày bắt đầu dùng phần mềm, rồi nhập số dư ở từng nhóm. Mỗi lần lưu một nhóm, phần mềm lập lại chứng từ số dư đầu kỳ ở trạng thái nháp. Tài sản cố định, công cụ dụng cụ và chi phí trả trước không nhập ở đây mà mở thẻ ở sổ tài sản với ngày bắt đầu dùng trước ngày số dư; phần mềm tự đưa nguyên giá và hao mòn lũy kế vào chứng từ. Màn hình hiện danh sách kiểm tra. Kế toán trưởng ghi sổ khi không còn lỗi. Sau khi ghi sổ, muốn sửa thì Kế toán trưởng bỏ ghi sổ trước.
 
 ## 2. Sơ đồ trạng thái
 
@@ -42,13 +36,16 @@ stateDiagram-v2
     posted --> [*]
 ```
 
-Nếu kế toán xóa hết mọi dòng của mọi nhóm, chứng từ nháp bị hủy và màn hình trở về tình trạng chưa có số liệu. Trạng thái Nháp và Đã ghi sổ là trạng thái của chứng từ số dư đầu kỳ (xem CHUNGTUKT).
+**Ghi chú**
 
-| Trạng thái | Ý nghĩa | Mã |
-|---|---|---|
-| Chưa khai ngày | Công ty chưa có ngày số dư ban đầu; chưa nhập được nhóm nào | `opening_meta` trống |
-| Nháp | Đã có số liệu, chứng từ số dư đầu kỳ đang nháp, còn sửa được | `draft` |
-| Đã ghi sổ | Số dư đã vào sổ sách; mọi nhóm bị khóa sửa | `posted` |
+- Xóa hết mọi dòng của mọi nhóm → chứng từ nháp bị hủy, màn hình về tình trạng chưa có số liệu.
+- Nháp và Đã ghi sổ là trạng thái của chứng từ số dư đầu kỳ, theo vòng trạng thái chung của chứng từ kế toán.
+
+| Trạng thái | Ý nghĩa | Mã | Mã thao tác dẫn tới |
+|---|---|---|---|
+| Chưa khai ngày | Công ty chưa có ngày số dư ban đầu; chưa nhập được nhóm nào | `opening_meta` trống | – |
+| Nháp | Đã có số liệu, chứng từ số dư đầu kỳ đang nháp, còn sửa được | `draft` | `setDate()` · `saveSection()` · `unpost()` · sửa thẻ tài sản liên quan |
+| Đã ghi sổ | Số dư đã vào sổ sách; mọi nhóm bị khóa sửa | `posted` | `post()` |
 
 ## 3. Input & Output
 
@@ -80,48 +77,40 @@ Nếu kế toán xóa hết mọi dòng của mọi nhóm, chứng từ nháp b�
 | Kết quả | Khi nào | Gửi cho ai / lưu ở đâu | Mã |
 |---|---|---|---|
 | Chứng từ số dư đầu kỳ | Mỗi lần khai ngày, lưu một nhóm, hoặc sửa thẻ tài sản liên quan | Một chứng từ nháp duy nhất của công ty, mã tham chiếu OPENING | `sync()` |
-| Danh sách kiểm tra | Khi mở màn hình | Lỗi (chặn ghi sổ), cảnh báo, thông tin: cân Nợ – Có, đủ tài khoản ngân hàng, khế ước vay, vốn góp, tồn kho, tài sản, TK không còn chi tiết, số dư ngược tính chất | `checks()` |
-| Số dư đầu tài khoản ngân hàng, quỹ | Khi ghi sổ | Lưu ở danh mục tài khoản ngân hàng, quỹ; TIMORI ONE lấy về để chặn âm quỹ, đối chiếu sao kê | `cash_accounts.opening_balance` |
-| Tổng quan các công ty | Khi mở màn hình tổng quan | Ngày số dư, số dòng từng nhóm, tổng Nợ, Có, số lỗi, cảnh báo | `summary()` |
+| Danh sách kiểm tra | Khi mở màn hình | Lỗi (chặn ghi sổ), cảnh báo, thông tin: cân Nợ – Có, đủ tài khoản ngân hàng, khế ước vay, vốn góp, tồn kho, tài sản, TK không còn chi tiết, số dư ngược tính chất (TK thường dư Nợ mà đang dư Có, hoặc ngược lại) | `checks()` |
+| Số dư đầu tài khoản ngân hàng, quỹ | Khi ghi sổ | Số dư đầu và ngày số dư lưu ở danh mục tài khoản ngân hàng, quỹ; TIMORI ONE lấy về để chặn âm quỹ, đối chiếu sao kê | `cash_accounts.opening_balance` |
+| Tổng quan các công ty | Khi mở màn hình tổng quan | Mọi công ty người dùng được giao: ngày số dư, số dòng từng nhóm, tổng Nợ, Có, số lỗi, cảnh báo | `summary()` |
 | Nhật ký | Mỗi lần khai ngày, lưu nhóm, ghi sổ, bỏ ghi sổ | Nhật ký thao tác | `audit()` |
 
 ## 4. Quy tắc & Edge case
 
-*R là quy tắc luôn phải đúng. E là tình huống đặc biệt và cách phần mềm xử lý. Dấu ⚠ đánh dấu chỗ phần mềm hiện chưa làm đúng. Khi góp ý, vui lòng ghi kèm mã (ví dụ "sửa R5").*
-
 **Quy tắc**
 
 - **R1** Mỗi công ty có một ngày số dư ban đầu và một chứng từ số dư đầu kỳ.
-- **R2** Phải khai ngày số dư ban đầu trước khi nhập số dư.
-- **R3** Ngày số dư ban đầu không được sau ngày của chứng từ đã ghi sổ sớm nhất.
-- **R4** Mỗi số dư nhập vào đúng nhóm của tài khoản; nhóm Số dư tài khoản không nhận tài khoản đã có nhóm riêng.
-- **R5** Tài khoản theo dõi công nợ phải có đối tượng.
-- **R6** Chỉ ghi sổ khi tổng dư Nợ bằng tổng dư Có và không còn lỗi trong danh sách kiểm tra.
-- **R7** Chỉ Kế toán trưởng ghi sổ và bỏ ghi sổ số dư ban đầu.
-- **R8** Đã ghi sổ thì không sửa ngày, không sửa nhóm nào cho đến khi bỏ ghi sổ.
-- **R9** Tài sản cố định, CCDC, chi phí trả trước chỉ lấy từ sổ tài sản; không nhập tay ở đây.
-- **R10** Khi ghi sổ, số dư đầu và ngày của từng tài khoản ngân hàng, quỹ được cập nhật theo số dư ban đầu.
-- **R11** Vốn góp chủ sở hữu nhập theo từng cổ đông có trong hồ sơ pháp lý của công ty.
-- **R12** Lưu một nhóm là thay toàn bộ các dòng cũ của nhóm đó.
+- **R2** Không có chứng từ đã ghi sổ nào trước ngày số dư ban đầu:
+  - Đã có chứng từ ghi sổ trước ngày định khai → chặn khai ngày đó.
+  - Chứng từ ghi sổ trước ngày số dư xuất hiện sau khi khai ngày → danh sách kiểm tra báo lỗi, chặn ghi sổ số dư.
+  - ⚠ Hiện khi số dư đã ghi sổ, ghi sổ một chứng từ thường có ngày trước ngày số dư vẫn được; chỉ danh sách kiểm tra số dư ban đầu báo lỗi.
+- **R3** Mỗi số dư nhập vào đúng nhóm của tài khoản. Nhóm Số dư tài khoản không nhận tài khoản đã có nhóm riêng (ví dụ 4111 phải nhập ở nhóm Vốn góp).
+- **R4** Chỉ ghi sổ khi tổng dư Nợ bằng tổng dư Có và danh sách kiểm tra không còn lỗi. Lệch Nợ – Có thì phần mềm gợi ý thường do chưa nhập vốn 4111 hoặc lợi nhuận chưa phân phối 4211.
+- **R5** Đã ghi sổ thì không sửa ngày, không sửa nhóm nào cho đến khi bỏ ghi sổ.
+- **R6** Tài sản cố định, CCDC, chi phí trả trước chỉ lấy từ sổ tài sản (nguyên giá, hao mòn, số tháng còn phân bổ); không nhập tay ở đây.
+- **R7** Lưu một nhóm là thay toàn bộ các dòng cũ của nhóm đó. Mỗi nhóm tối đa 20.000 dòng.
 
 **Edge case**
 
 - **E1** Có tài khoản ngân hàng, quỹ đã duyệt chưa nhập số dư → cảnh báo, yêu cầu nhập cả số dư 0 để xác nhận.
-- **E2** Tổng Nợ khác tổng Có → lỗi, chặn ghi sổ; phần mềm gợi ý thường do chưa nhập vốn 4111 hoặc lợi nhuận chưa phân phối 4211 (R6).
-- **E3** Đã có chứng từ ghi sổ trước ngày số dư → chặn khai ngày đó (R3); nếu xảy ra sau khi khai ngày thì hiện lỗi và chặn ghi sổ số dư.
-- **E4** Dư Có TK 341 theo từng bên cho vay khác dư nợ đầu kỳ của khế ước vay từ TIMORI ONE → cảnh báo.
-- **E5** Vốn góp của một cổ đông lớn hơn số đã góp theo hồ sơ pháp lý, hoặc tổng vốn góp lớn hơn vốn điều lệ → cảnh báo.
-- **E6** TK 4111 nhập ở nhóm Số dư tài khoản → lỗi, yêu cầu chuyển sang nhóm Vốn góp.
-- **E7** Mã hàng có số lượng nhưng giá trị 0 → cảnh báo.
-- **E8** Tài khoản đã nhập nay có tài khoản con hoặc ngừng theo dõi → lỗi, sửa ở nhóm tương ứng.
-- **E9** Chứng từ số dư đầu kỳ lập riêng ngoài màn hình này → cảnh báo kiểm tra tính trùng.
-- **E10** Kế toán hủy chứng từ số dư cũ rồi nhập lại → phần mềm nhường mã tham chiếu và lập chứng từ mới.
-- **E11** Kế toán viên mở chứng từ số dư đầu kỳ ở danh sách Chứng từ và bấm ghi sổ → phải bị chặn như ở màn hình này (R7, R6). ⚠ Hiện kế toán viên ghi sổ được, phần mềm bỏ qua danh sách kiểm tra và không cập nhật số dư đầu tài khoản ngân hàng, quỹ cho TIMORI ONE.
-- **E12** Kế toán sửa tay chứng từ số dư nháp ở danh sách Chứng từ → lần lưu nhóm sau, phần mềm lập lại chứng từ theo số liệu màn hình này. ⚠ Hiện phần sửa tay bị ghi đè mà không báo.
-- **E13** Hai người cùng lưu một nhóm → người lưu sau phải được báo có thay đổi. ⚠ Hiện người lưu sau ghi đè toàn bộ nhóm của người trước (R12).
-- **E14** Đã ghi sổ số dư, sau đó ghi sổ một chứng từ thường có ngày trước ngày số dư → phải bị chặn. ⚠ Hiện không chặn, chỉ hiện lỗi ở danh sách kiểm tra số dư ban đầu.
-- **E15** Ghi sổ xong → số dư đầu tài khoản ngân hàng, quỹ cần sang TIMORI ONE ngay. ⚠ Hiện lệnh báo ngay cho TIMORI ONE chưa được nối; TIMORI ONE nhận ở lần lấy danh mục định kỳ.
-- **E16** Bỏ ghi sổ khi ngày số dư thuộc kỳ đã khóa → chặn (xem CHUNGTUKT-R6).
+- **E2** Dư Có TK 341 theo từng bên cho vay khác dư nợ đầu kỳ của khế ước vay từ TIMORI ONE → cảnh báo.
+- **E3** Vốn góp của một cổ đông lớn hơn số đã góp theo hồ sơ pháp lý, hoặc tổng vốn góp lớn hơn vốn điều lệ → cảnh báo.
+- **E4** Mã hàng có số lượng nhưng giá trị 0 → cảnh báo.
+- **E5** Tài khoản đã nhập nay có tài khoản con hoặc ngừng theo dõi → lỗi, sửa ở nhóm tương ứng.
+- **E6** Chứng từ số dư đầu kỳ lập riêng ngoài màn hình này → cảnh báo kiểm tra tính trùng.
+- **E7** Kế toán hủy chứng từ số dư cũ rồi nhập lại → phần mềm lập chứng từ mới thay chứng từ đã hủy.
+- **E8** Kế toán viên mở chứng từ số dư đầu kỳ ở danh sách Chứng từ và bấm ghi sổ → phải bị chặn như ở màn hình này (R4). ⚠ Hiện kế toán viên ghi sổ được, bỏ qua danh sách kiểm tra và không cập nhật số dư đầu tài khoản ngân hàng, quỹ cho TIMORI ONE.
+- **E9** Kế toán sửa tay chứng từ số dư nháp ở danh sách Chứng từ → lần lưu nhóm sau, chứng từ được lập lại theo số liệu màn hình này. ⚠ Hiện phần sửa tay bị ghi đè mà không báo.
+- **E10** Hai người cùng lưu một nhóm → người lưu sau phải được báo có thay đổi. ⚠ Hiện người lưu sau ghi đè toàn bộ nhóm của người trước (R7).
+- **E11** Ghi sổ xong → số dư đầu tài khoản ngân hàng, quỹ cần sang TIMORI ONE ngay. ⚠ Hiện chưa báo ngay; TIMORI ONE chỉ nhận ở lần lấy danh mục định kỳ.
+- **E12** Bỏ ghi sổ khi ngày số dư thuộc kỳ đã khóa sổ, hoặc khi việc bỏ ghi sổ làm âm kho các chứng từ xuất đã ghi sổ sau đó → chặn, như mọi chứng từ kế toán.
 
 ## 5. Phân quyền
 
@@ -132,25 +121,27 @@ Nếu kế toán xóa hết mọi dòng của mọi nhóm, chứng từ nháp b�
 | Chỉ xem (Chủ tịch, CFO, Kiểm soát nội bộ) | Xem số dư và danh sách kiểm tra | `viewer` |
 | Quản trị hệ thống | Như Kế toán trưởng ở mọi công ty | `admin` |
 
-## 6. Thuật ngữ
+## 6. Trang chức năng
 
-| Thuật ngữ | Nghĩa | Mã |
-|---|---|---|
-| Chặn | Phần mềm không cho thực hiện tiếp và hiện rõ lý do | API trả lỗi 4xx kèm lý do; không chỉ ẩn nút |
-| Ngày số dư ban đầu | Ngày công ty bắt đầu dùng phần mềm kế toán | `opening_meta.date` |
-| Chứng từ số dư đầu kỳ | Chứng từ tổng hợp mọi số dư ban đầu của công ty | `OB`, mã tham chiếu `OPENING` |
-| Nhóm số dư | Một màn hình nhập số dư theo loại tài khoản | `section` |
-| Số dư ngược tính chất | Tài khoản thường dư Nợ mà đang dư Có, hoặc ngược lại | `nature` |
-| Hồ sơ pháp lý | Thông tin đăng ký doanh nghiệp, cổ đông, vốn góp lấy từ TIMORI ONE | `company_legal` |
-
-## 7. Chức năng liên quan
-
-| Chức năng | Liên quan thế nào |
+| Trang | Chức năng |
 |---|---|
-| Chứng từ kế toán | Chứng từ số dư đầu kỳ ghi sổ, bỏ ghi sổ theo quy tắc chung |
-| Tài sản cố định, CCDC | Cung cấp thẻ tài sản có từ trước ngày số dư (nguyên giá, hao mòn, số tháng còn phân bổ) |
-| Hàng tồn kho | Nhận tồn đầu kỳ theo mã hàng, kho |
-| Khoản vay | Cung cấp dư nợ đầu kỳ khế ước để đối chiếu TK 341 |
-| Hồ sơ pháp lý công ty | Cung cấp cổ đông, số đã góp, vốn điều lệ |
-| Duyệt khai báo (TIMORI ONE) | Tài khoản ngân hàng, quỹ phải được duyệt mới nhập số dư được; nhận lại số dư đầu để chặn âm quỹ, đối chiếu sao kê |
-| Hệ thống tài khoản | Quyết định tài khoản chi tiết dùng được |
+| **Danh mục** (phần mềm Kế toán) | |
+| └ Số dư ban đầu | Khai ngày, nhập số dư từng nhóm, xem danh sách kiểm tra và tổng quan các công ty, ghi sổ, bỏ ghi sổ |
+
+## 7. Tài khoản kiểm thử
+
+Mỗi người tham gia luồng cần một tài khoản có vai trò dưới đây. Tài khoản test và mật khẩu chung: [TAI-KHOAN-TEST.md](../TAI-KHOAN-TEST.md). Vai trò ghi theo phần mềm Kế toán (do TIMORI ONE cấp khi đăng nhập chung), trừ các bước làm ở TIMORI ONE. Mọi tài khoản test được giao công ty VHS; thử ở công ty VHS.
+
+| Người trong luồng | Vai trò cần có | Điều kiện thêm | Tài khoản test |
+|---|---|---|---|
+| Kế toán viên khai ngày, nhập số dư từng nhóm | Kế toán viên | – | test.ketoan |
+| Kế toán trưởng kiểm tra, ghi sổ, bỏ ghi sổ | Kế toán trưởng | – | test.kttruong hoặc test.ktth |
+| Người chỉ xem | Chỉ xem | – | test.cfo |
+
+**Kịch bản thử nhanh:**
+
+1. Đăng nhập phần mềm Kế toán bằng test.ketoan, chọn VHS, vào Danh mục › Số dư ban đầu, khai ngày 31/12/2025 và bấm "Lưu ngày". Ngày số dư không được thuộc kỳ đã khóa sổ: nếu VHS đang khóa sổ (ví dụ sau kịch bản Chốt báo cáo tài chính), nhờ test.chutich mở khóa trước.
+2. test.ketoan mở nhóm Khách hàng, nhập dư Nợ 131 của một khách hàng 50.000.000 đ; mở nhóm Số dư tài khoản, nhập dư Có 4212 50.000.000 đ. Mong đợi: một chứng từ số dư đầu kỳ ở trạng thái Nháp; danh sách kiểm tra không còn lỗi lệch Nợ – Có; test.ketoan không có nút ghi sổ.
+3. Đăng nhập test.kttruong, bấm "Ghi sổ số dư ban đầu". Mong đợi: chứng từ số dư đầu kỳ Đã ghi sổ; không sửa được các nhóm nữa.
+4. test.kttruong bấm "Bỏ ghi sổ để sửa". Mong đợi: chứng từ về Nháp, test.ketoan sửa được rồi Kế toán trưởng ghi sổ lại.
+5. Nhóm Ngân hàng, quỹ chỉ thử được khi VHS có tài khoản ngân hàng, quỹ đã duyệt (hiện VHS chưa có, xem tài liệu Duyệt khai báo).

@@ -1,12 +1,8 @@
 # Hồ sơ pháp lý công ty `PHAPLY`
 
-> **Loại tài liệu:** Mô tả chức năng đang chạy · **Căn cứ:** Quy định Chủ tịch ngày 30/11/2026 và 18/12/2026; mã nguồn `Timori-Quan-tri-tai-chinh/app/services/legal.py`, `legaldocs.py`; `Timori-ke-toan-app/legal.mjs` · **Cập nhật:** 21/12/2026
->
-> **Ký hiệu sơ đồ:** `["…"]` một bước công việc · `{"…"}` bước duyệt · khung = các bước thực hiện ở chức năng khác.
+> **Căn cứ:** Quy định Chủ tịch ngày 30/11/2026 và 18/12/2026; mã nguồn `Timori-Quan-tri-tai-chinh/app/services/legal.py`, `legaldocs.py`; `Timori-ke-toan-app/legal.mjs` · **Cập nhật:** 22/12/2026
 
 **Mô tả:** Kế toán của từng công ty khai báo và cập nhật hồ sơ pháp lý trên TIMORI ONE: loại hình, số và ngày giấy chứng nhận đăng ký doanh nghiệp, địa chỉ trụ sở theo đăng ký, người đại diện theo pháp luật, vốn điều lệ, cổ đông hoặc thành viên góp vốn (giá trị cam kết, đã góp, hạn góp, tỷ lệ). Mỗi lần khai báo hoặc thay đổi phải kèm hồ sơ gốc và qua các cấp duyệt đến Chủ tịch. Khi duyệt xong, hồ sơ hiện hành được cập nhật, phần mềm tự sinh các nghĩa vụ hồ sơ kèm hạn (đăng ký thay đổi với cơ quan đăng ký kinh doanh, sổ đăng ký cổ đông, ngân hàng, hóa đơn điện tử…) và gửi hồ sơ sang phần mềm kế toán để đối chiếu vốn góp trên sổ.
-
-**Yêu cầu kỹ thuật:** Mỗi tệp hồ sơ gốc tối đa 10 MB, nhận PDF, ảnh, Word, Excel. Không lưu số căn cước, hộ chiếu của cổ đông. Danh mục hồ sơ bắt buộc và số ngày hạn của từng nghĩa vụ do Chủ tịch, CFO chỉnh (1–365 ngày).
 
 ---
 
@@ -14,31 +10,23 @@
 
 ```mermaid
 flowchart TD
-    A["Kế toán lập hồ sơ, đính kèm hồ sơ gốc, gửi"] --> B{"Duyệt theo tuyến"}
+    A["Kế toán lập hồ sơ, đính kèm hồ sơ gốc, gửi"] --> B{"Kế toán trưởng nhóm, CFO, Giám đốc khối duyệt"}
+    A -. "Hủy" .-> X(["Đã hủy"])
     B -- "Trả lại" --> A
-    B -- "Chủ tịch duyệt" --> C["Kế toán trưởng thực hiện các nghĩa vụ hồ sơ, đính kèm bằng chứng"]
+    B -- "Duyệt" --> C{"Chủ tịch duyệt"}
+    C -- "Trả lại" --> A
+    C -- "Duyệt" --> N["Kế toán trưởng thực hiện các nghĩa vụ hồ sơ, đính kèm bằng chứng"]
+    C -- "Duyệt" --> D
     subgraph KT["Phần mềm kế toán"]
         D["Kế toán đối chiếu vốn góp trên sổ với hồ sơ"]
     end
-    B -- "Chủ tịch duyệt" --> D
-    C --> E(["Kết thúc"])
+    N --> E(["Kết thúc"])
     D --> E
 ```
 
-Kế toán viên hoặc KTTH của công ty lập hồ sơ, đính kèm đủ hồ sơ gốc bắt buộc rồi gửi duyệt. Hồ sơ lần lượt qua các cấp trong tuyến; ở bất kỳ bước nào người duyệt cũng có thể trả lại kèm lý do để người lập sửa và gửi lại. Khi Chủ tịch duyệt, hồ sơ hiện hành của công ty được cập nhật, người đại diện theo pháp luật được dùng cho mẫu chứng từ và báo cáo tài chính. Với thay đổi vốn hoặc thay đổi người đại diện, trụ sở, tên, ngành nghề, phần mềm sinh danh sách nghĩa vụ hồ sơ giao cho Kế toán trưởng của công ty. Hồ sơ cũng được gửi sang phần mềm kế toán; ở đó mỗi cổ đông thành một đối tượng của tài khoản vốn góp để kế toán đối chiếu số đã góp.
-
-**Tuyến duyệt**
-
-Tuyến duyệt giống nhau cho mọi loại hồ sơ, phụ thuộc vào người được giao công ty:
-
-| Người lập | Các bước duyệt | Mã |
-|---|---|---|
-| Kế toán viên hoặc KTTH của công ty | Kế toán trưởng nhóm → CFO → Giám đốc khối → Chủ tịch | `ktt → cfo → dir → chair` |
-
-- Công ty chưa có Kế toán trưởng nhóm hoặc Giám đốc khối được giao thì bỏ bước đó; bước CFO và Chủ tịch luôn có.
-- Tuyến được xác định lại mỗi lần gửi.
-
 ## 2. Sơ đồ trạng thái
+
+### 2.1. Hồ sơ pháp lý
 
 ```mermaid
 stateDiagram-v2
@@ -63,20 +51,52 @@ stateDiagram-v2
     cancelled --> [*]
 ```
 
-Sơ đồ thể hiện tuyến dài nhất; khi bỏ bước, hồ sơ chuyển thẳng tới bước tiếp theo trong tuyến. Ở mọi bước đang chờ, người duyệt bước đó có thể trả lại. Người lập chỉ hủy được hồ sơ đang Nháp hoặc Bị trả lại.
+**Ghi chú**
+
+- Sơ đồ là tuyến dài nhất. Bỏ bước thì hồ sơ chuyển thẳng tới bước tiếp theo trong tuyến (R2).
+- Trả lại làm được ở mọi bước đang chờ.
+- Gửi lại thì hồ sơ bắt đầu lại từ bước đầu của tuyến.
+- Hủy làm được cả khi Bị trả lại.
+
+| Trạng thái | Ý nghĩa | Mã | Mã thao tác dẫn tới |
+|---|---|---|---|
+| Nháp | Người lập đang soạn, chưa gửi | `draft` | `save` |
+| Chờ Kế toán trưởng nhóm | Đang chờ Kế toán trưởng nhóm của công ty | `ktt` | `submit` |
+| Chờ CFO | Đang chờ CFO | `cfo` | `submit` · `approve` |
+| Chờ Giám đốc khối | Đang chờ Giám đốc khối của công ty | `dir` | `approve` |
+| Chờ Chủ tịch | Đang chờ Chủ tịch | `chair` | `approve` |
+| Đã duyệt | Chủ tịch đã duyệt; thông tin đã áp dụng vào hồ sơ hiện hành | `approved` | `approve` ở bước Chủ tịch (`apply()`) |
+| Bị trả lại | Người duyệt đã trả lại; người lập sửa và gửi lại | `returned` | `reject` |
+| Đã hủy | Người lập đã hủy | `cancelled` | `cancel` |
+
+### 2.2. Nghĩa vụ hồ sơ
+
+```mermaid
+stateDiagram-v2
+    state "Chưa làm" as open
+    state "Đã xong" as done
+    state "Không áp dụng" as na
+    [*] --> open: Chủ tịch duyệt thay đổi
+    open --> done: Đánh dấu xong, kèm bằng chứng
+    open --> na: Không áp dụng, ghi lý do
+    done --> open: Mở lại
+    na --> open: Mở lại
+    done --> [*]
+    na --> [*]
+```
+
+**Ghi chú**
+
+- Sinh khi Chủ tịch duyệt thay đổi vốn hoặc thay đổi khác; danh sách và hạn theo bảng Nghĩa vụ hồ sơ ở mục 3. Nghĩa vụ không đổi trạng thái hồ sơ.
+- Thay đổi vốn: nghĩa vụ đăng ký với cơ quan đăng ký kinh doanh sinh ra đã ở Đã xong.
+- Đăng ký thay đổi được duyệt → nghĩa vụ đăng ký với cơ quan đăng ký kinh doanh còn Chưa làm và có trước ngày thay đổi tự chuyển Đã xong.
+- Chủ tịch, CFO hoặc Kế toán trưởng nhóm mở lại nghĩa vụ đã đóng, kèm lý do (R7).
 
 | Trạng thái | Ý nghĩa | Mã |
 |---|---|---|
-| Nháp | Người lập đang soạn, chưa gửi | `draft` |
-| Chờ Kế toán trưởng nhóm | Đang chờ Kế toán trưởng nhóm của công ty | `ktt` |
-| Chờ CFO | Đang chờ CFO | `cfo` |
-| Chờ Giám đốc khối | Đang chờ Giám đốc khối của công ty | `dir` |
-| Chờ Chủ tịch | Đang chờ Chủ tịch | `chair` |
-| Đã duyệt | Chủ tịch đã duyệt; thông tin đã áp dụng vào hồ sơ hiện hành | `approved` |
-| Bị trả lại | Người duyệt đã trả lại; người lập sửa và gửi lại | `returned` |
-| Đã hủy | Người lập đã hủy | `cancelled` |
-
-Mỗi nghĩa vụ hồ sơ sinh ra sau thay đổi có ba trạng thái: Chưa làm (`open`), Đã xong (`done`), Không áp dụng (`na`). Nghĩa vụ đã đóng được Chủ tịch, CFO hoặc Kế toán trưởng nhóm mở lại kèm lý do.
+| Chưa làm | Đang chờ người phụ trách thực hiện | `open` |
+| Đã xong | Đã làm, có tệp bằng chứng (hoặc phần mềm tự đóng) | `done` |
+| Không áp dụng | Người phụ trách ghi lý do không cần làm | `na` |
 
 ## 3. Input & Output
 
@@ -94,7 +114,7 @@ Mỗi nghĩa vụ hồ sơ sinh ra sau thay đổi có ba trạng thái: Chưa l
 | Người đại diện theo pháp luật | Với khai báo hồ sơ; với thay đổi người đại diện | Ít nhất một người, mỗi người có họ tên và chức danh; thay đổi thì phải khác hiện tại | `reps` |
 | Mệnh giá cổ phần | Không | Công ty cổ phần mặc định 10.000 đ | `par_value` |
 | Vốn điều lệ | Với khai báo lần đầu; với thay đổi vốn | Lớn hơn 0 và bằng tổng vốn góp của các cổ đông | `capital` |
-| Cổ đông, thành viên | Với khai báo lần đầu; với thay đổi vốn | Ít nhất một; không trùng tên; công ty TNHH một thành viên chỉ một chủ sở hữu; công ty không là cổ đông của chính mình. Mỗi dòng: tên, cá nhân hay tổ chức, công ty trong group (nếu có), giá trị cam kết lớn hơn 0, đã góp không vượt cam kết, hạn góp, có là cổ đông sáng lập không. Công ty cổ phần: giá trị góp là bội số mệnh giá | `holders` |
+| Cổ đông, thành viên | Với khai báo lần đầu; với thay đổi vốn | Ít nhất một; không trùng tên; công ty TNHH một thành viên chỉ một chủ sở hữu; công ty không là cổ đông của chính mình; không lưu số căn cước, hộ chiếu. Mỗi dòng: tên, cá nhân hay tổ chức, công ty trong group (nếu có), giá trị cam kết lớn hơn 0, đã góp không vượt cam kết, hạn góp, có là cổ đông sáng lập không. Công ty cổ phần: giá trị góp là bội số mệnh giá | `holders` |
 | Hạn góp | Không | Khai báo lần đầu bỏ trống thì phần mềm đặt 90 ngày từ ngày cấp đăng ký | `due_date` |
 | Loại thay đổi | Với thay đổi vốn; với thay đổi khác | Xem bảng Theo loại | `change` |
 | Số và ngày nghị quyết, quyết định | Với thay đổi vốn; với thay đổi khác | Bắt buộc cả hai | `resolution` · `resolution_date` |
@@ -130,56 +150,49 @@ Với thay đổi vốn, nghĩa vụ đăng ký với cơ quan đăng ký kinh d
 
 | Kết quả | Khi nào | Gửi cho ai / lưu ở đâu | Mã |
 |---|---|---|---|
-| Hồ sơ hiện hành | Khi Chủ tịch duyệt | Trang Hồ sơ pháp lý của công ty; người đại diện đầu tiên ghi vào thông tin công ty | `company_legal` |
+| Hồ sơ hiện hành | Khi Chủ tịch duyệt | Trang Hồ sơ pháp lý của công ty; người đại diện đầu tiên ghi vào thông tin công ty, dùng cho mẫu chứng từ | `company_legal` |
 | Lịch sử giấy chứng nhận | Khi duyệt khai báo có giấy chứng nhận và mỗi lần đăng ký thay đổi | Danh sách lần đầu và từng lần thay đổi, kèm bản scan | `regs` |
 | Nghĩa vụ hồ sơ | Khi duyệt thay đổi vốn hoặc thay đổi khác | Giao Kế toán trưởng nhóm của công ty (không có thì KTTH, rồi người lập); vào "Việc chờ tôi"; báo qua email, Zalo | `legal_duties` |
 | Thông báo | Khi gửi, mỗi bước chuyển, khi trả lại và khi duyệt xong | Người duyệt bước tiếp theo; người lập | `_notify()` |
 | Hồ sơ gửi phần mềm kế toán | Ngay khi duyệt; lỗi thì luồng nền gửi lại 5 phút một lần | Phần mềm kế toán tạo đối tượng vốn góp cho từng cổ đông, cập nhật người ký "Giám đốc" trên báo cáo tài chính | `push()` |
-| Cảnh báo đối chiếu vốn | Trong "Kiểm tra số liệu" của phần mềm kế toán | Vốn góp trên sổ lệch số đã góp theo hồ sơ; góp chưa đủ quá hạn; số dư vốn góp của người không phải cổ đông; tổng vốn góp vượt vốn điều lệ; khoản đầu tư vào công ty trong group lệch hồ sơ hoặc sai tài khoản theo tỷ lệ sở hữu | `checks()` |
+| Cảnh báo đối chiếu vốn | Trong "Kiểm tra số liệu" của phần mềm kế toán và Kiểm tra kế toán hằng tuần | Vốn góp trên sổ lệch số đã góp theo hồ sơ; góp chưa đủ quá hạn; số dư vốn góp của người không phải cổ đông; tổng vốn góp vượt vốn điều lệ; khoản đầu tư vào công ty trong group lệch hồ sơ hoặc sai tài khoản theo tỷ lệ sở hữu | `checks()` |
 | Sơ đồ sở hữu, thống kê cổ đông sáng lập | Khi xem | Sơ đồ sở hữu theo phạm vi người xem; thống kê cổ đông sáng lập chỉ Chủ tịch xem | `ownership()` · `founders()` |
 
 ## 4. Quy tắc & Edge case
 
-*R là quy tắc luôn phải đúng. E là tình huống đặc biệt và cách phần mềm xử lý. Dấu ⚠ đánh dấu chỗ phần mềm hiện chưa làm đúng. Khi góp ý, vui lòng ghi kèm mã (ví dụ "sửa R5").*
-
 **Quy tắc**
 
-- **R1** Chỉ kế toán viên, KTTH được giao công ty lập hồ sơ pháp lý của công ty đó.
-- **R2** Mỗi công ty chỉ có một hồ sơ chưa duyệt xong tại một thời điểm.
-- **R3** Thay đổi vốn, thay đổi khác và đăng ký thay đổi chỉ lập được khi công ty đã có hồ sơ được duyệt.
-- **R4** Thiếu hồ sơ gốc bắt buộc thì không gửi duyệt được.
-- **R5** Chỉ người lập được sửa, đính kèm, xóa tệp và hủy, khi hồ sơ đang Nháp hoặc Bị trả lại.
-- **R6** Trả lại phải ghi lý do.
-- **R7** Thông tin chỉ áp dụng vào hồ sơ hiện hành khi Chủ tịch duyệt.
-- **R8** Tổng vốn góp của các cổ đông phải bằng vốn điều lệ.
-- **R9** Bổ sung một lần đăng ký thay đổi cũ hơn lần hiện hành không làm lùi số lần, ngày và nội dung hiện hành.
-- **R10** Nghĩa vụ chỉ được đánh dấu xong khi có tệp bằng chứng; "Không áp dụng" và mở lại phải ghi lý do ít nhất 5 ký tự.
-- **R11** Chỉ Chủ tịch, CFO chỉnh danh mục hồ sơ bắt buộc và số ngày hạn nghĩa vụ.
-- **R12** Phiếu "Nhận góp vốn" ở Thu Chi phải ghi người góp có trong danh sách cổ đông của hồ sơ đã duyệt.
-- **R13** Tệp hồ sơ gốc chỉ người xem được hồ sơ pháp lý của công ty đó tải được.
+- **R1** Mỗi công ty chỉ có một hồ sơ chưa duyệt xong. Đang có hồ sơ dở thì không lập mới được; phần mềm chỉ tới hồ sơ đó để sửa hoặc gửi.
+- **R2** Tuyến duyệt: Kế toán trưởng nhóm → CFO → Giám đốc khối → Chủ tịch.
+  - Công ty chưa có Kế toán trưởng nhóm hoặc Giám đốc khối được giao thì bỏ bước đó. Bước CFO và Chủ tịch luôn có.
+  - Tuyến được xác định lại mỗi lần gửi.
+- **R3** Thiếu hồ sơ gốc bắt buộc thì không gửi duyệt được.
+- **R4** Chỉ người lập được sửa, đính kèm, xóa tệp và hủy, khi hồ sơ đang Nháp hoặc Bị trả lại.
+- **R5** Trả lại phải ghi lý do.
+- **R6** Bổ sung một lần đăng ký thay đổi cũ hơn lần hiện hành không làm lùi số lần, ngày và nội dung hiện hành.
+- **R7** Nghĩa vụ chỉ được đánh dấu xong khi có tệp bằng chứng. "Không áp dụng" và mở lại phải ghi lý do ít nhất 5 ký tự.
+- **R8** Danh mục hồ sơ bắt buộc và số ngày hạn nghĩa vụ chỉnh được; số ngày từ 1 đến 365.
+- **R9** Phiếu "Nhận góp vốn" ở Thu Chi phải ghi người góp có trong danh sách cổ đông của hồ sơ đã duyệt.
+- **R10** Tệp hồ sơ gốc chỉ người xem được hồ sơ pháp lý của công ty đó tải được.
+- **R11** Tên, mã số thuế, địa chỉ trong danh mục công ty sửa qua Duyệt khai báo (KHAIBAO). Hồ sơ pháp lý giữ tên, địa chỉ theo đăng ký kinh doanh.
 
 **Edge case**
 
 *Khi lập và gửi*
 
-- **E1** Công ty đang có hồ sơ dở → phần mềm chặn lập mới, hướng dẫn mở hồ sơ đó để sửa hoặc gửi (R2).
-- **E2** Thay đổi vốn mà vốn và cổ đông y hệt hiện tại → phần mềm chặn, báo không có thay đổi.
-- **E3** Công ty cổ phần khai giá trị góp không chia hết cho mệnh giá → phần mềm chặn và chỉ ra dòng sai.
-- **E4** Hai kế toán cùng lập hồ sơ cho một công ty cùng lúc → chỉ được một hồ sơ. ⚠ Hiện phần mềm kiểm tra rồi mới ghi, nên hai hồ sơ có thể cùng được tạo.
-- **E5** Tệp bị đổi đuôi → phải bị từ chối dựa trên nội dung tệp. ⚠ Hiện phần mềm chỉ kiểm tra đuôi tệp.
+- **E1** Hai kế toán cùng lập hồ sơ cho một công ty cùng lúc → chỉ được một hồ sơ. ⚠ Hiện hai hồ sơ có thể cùng được tạo.
+- **E2** Tệp bị đổi đuôi → phải bị từ chối. ⚠ Hiện chưa phát hiện được, phần mềm chỉ xem đuôi tệp.
 
 *Khi duyệt*
 
-- **E6** Công ty chưa có Kế toán trưởng nhóm hoặc Giám đốc khối được giao → hồ sơ đi thẳng tới bước kế tiếp.
-- **E7** Hai người cùng bấm duyệt bước cuối một lúc → chỉ lần đầu có hiệu lực. ⚠ Hiện phần mềm chưa chặn trường hợp này nên có thể sinh hai bộ nghĩa vụ hồ sơ.
-- **E8** Đăng ký thay đổi được duyệt → các nghĩa vụ đăng ký với cơ quan đăng ký kinh doanh còn mở và có trước ngày thay đổi tự đóng.
+- **E3** Hai người cùng bấm duyệt bước cuối một lúc → chỉ lần đầu có hiệu lực. ⚠ Hiện có thể sinh hai bộ nghĩa vụ hồ sơ.
 
 *Đồng bộ và đối chiếu*
 
-- **E9** Phần mềm kế toán không nhận được hồ sơ → ghi lỗi trên trang, luồng nền tự gửi lại; người dùng cũng bấm gửi lại được. ⚠ Hiện nút gửi lại không kiểm tra người bấm có được giao công ty đó không.
-- **E10** Cổ đông là công ty trong group → phần mềm kế toán tạo đối tượng nội bộ ở sổ của bên góp vốn để theo dõi khoản đầu tư.
-- **E11** Dòng chứng từ vốn góp trên sổ chưa gắn hoặc gắn sai cổ đông → KTTH đề nghị gắn lại ở phần mềm kế toán, Kế toán trưởng (người khác người đề nghị) duyệt; kỳ đã khóa sổ không gắn được.
-- **E12** Cổ đông góp chưa đủ khi đã quá hạn góp → phần mềm kế toán cảnh báo phải điều chỉnh vốn điều lệ hoặc tỷ lệ sở hữu.
+- **E4** Phần mềm kế toán không nhận được hồ sơ → ghi lỗi trên trang, phần mềm tự gửi lại; người dùng cũng bấm gửi lại được. ⚠ Hiện nút gửi lại không kiểm tra người bấm có được giao công ty đó không.
+- **E5** Cổ đông là công ty trong group → phần mềm kế toán tạo đối tượng nội bộ ở sổ của bên góp vốn để theo dõi khoản đầu tư.
+- **E6** Dòng chứng từ vốn góp trên sổ chưa gắn hoặc gắn sai cổ đông → KTTH đề nghị gắn lại ở phần mềm kế toán, Kế toán trưởng (người khác người đề nghị) duyệt; kỳ đã khóa sổ không gắn được.
+- **E7** Cổ đông góp chưa đủ khi đã quá hạn góp → phần mềm kế toán cảnh báo phải điều chỉnh vốn điều lệ hoặc tỷ lệ sở hữu.
 
 ## 5. Phân quyền
 
@@ -191,29 +204,37 @@ Với thay đổi vốn, nghĩa vụ đăng ký với cơ quan đăng ký kinh d
 | Giám đốc khối | Duyệt, trả lại ở bước của mình với công ty được giao; xem công ty mình | `director` |
 | Chủ tịch | Duyệt bước cuối; xem mọi công ty; xem thống kê cổ đông sáng lập; chỉnh danh mục; đổi người phụ trách, mở lại nghĩa vụ | `chairman` |
 | KSNB | Xem mọi công ty | `auditor` |
-| Kế toán trưởng ở phần mềm kế toán | Duyệt đề nghị gắn cổ đông cho dòng vốn góp (E11) | `ktt` (kế toán) |
+| Kế toán trưởng ở phần mềm kế toán | Duyệt đề nghị gắn cổ đông cho dòng vốn góp (E6) | `ktt` (kế toán) |
 | Quản trị hệ thống | Không xem, không tải tệp | `admin` |
 
-## 6. Thuật ngữ
+## 6. Trang chức năng
 
-| Thuật ngữ | Nghĩa | Mã |
-|---|---|---|
-| Chặn | Phần mềm không cho thực hiện tiếp và hiện rõ lý do | API trả lỗi 4xx kèm lý do; không chỉ ẩn nút |
-| Hồ sơ hiện hành | Thông tin pháp lý đang có hiệu lực của công ty, sau lần duyệt gần nhất | `company_legal` |
-| Hồ sơ gốc | Bản scan giấy tờ chứng minh thay đổi: giấy chứng nhận, nghị quyết, hợp đồng chuyển nhượng, chứng từ góp vốn… | `doc_files` |
-| Nghĩa vụ hồ sơ | Việc phải làm sau một thay đổi pháp lý, có hạn và người phụ trách | `legal_duties` |
-| Đăng ký kinh doanh | Giấy chứng nhận đăng ký doanh nghiệp do cơ quan đăng ký kinh doanh cấp | `dkkd` |
-| Vốn góp trên sổ | Số dư tài khoản vốn góp của chủ sở hữu theo từng cổ đông ở phần mềm kế toán | TK 4111 |
-| Cổ đông sáng lập | Cổ đông, thành viên được đánh dấu sáng lập trong hồ sơ | `founder` |
-| KTTH | Kế toán phụ trách công ty | `chief_accountant` |
-
-## 7. Chức năng liên quan
-
-| Chức năng | Liên quan thế nào |
+| Trang | Chức năng |
 |---|---|
-| Phần mềm kế toán | Nhận hồ sơ đã duyệt; tạo đối tượng vốn góp cho từng cổ đông; cập nhật người ký báo cáo tài chính; đối chiếu vốn góp và khoản đầu tư trong group |
-| Chứng từ thu chi | Phiếu "Nhận góp vốn" chỉ chọn được cổ đông trong hồ sơ đã duyệt |
-| Kiểm tra kế toán hằng tuần | Các cảnh báo đối chiếu vốn góp hiện trong lỗi, cảnh báo số liệu của công ty |
-| Duyệt khai báo | Sửa tên, mã số thuế, địa chỉ công ty trong danh mục đi qua Duyệt khai báo; hồ sơ pháp lý giữ tên, địa chỉ theo đăng ký kinh doanh |
-| Tài khoản & phân quyền | Cung cấp người được giao công ty để xác định người lập, người duyệt và người phụ trách nghĩa vụ |
-| Thông báo email / Zalo | Gửi thông báo chờ duyệt, kết quả và nghĩa vụ mới |
+| **Hệ thống** | |
+| └ Hồ sơ pháp lý công ty | Lập, gửi, hủy hồ sơ; duyệt, trả lại; làm nghĩa vụ hồ sơ; chỉnh danh mục hồ sơ bắt buộc |
+| **Danh mục (phần mềm Kế toán)** | |
+| └ Hồ sơ pháp lý, vốn góp | Xem hồ sơ đã duyệt; đối chiếu vốn góp trên sổ |
+
+## 7. Tài khoản kiểm thử
+
+Mỗi người tham gia luồng cần một tài khoản có vai trò dưới đây. Tài khoản test và mật khẩu chung: [TAI-KHOAN-TEST.md](../TAI-KHOAN-TEST.md).
+
+| Người trong luồng | Vai trò cần có | Điều kiện thêm | Tài khoản test |
+|---|---|---|---|
+| Người lập hồ sơ | Kế toán viên hoặc KTTH | Được giao VHS | test.ketoan (hoặc test.ktth) |
+| Kế toán trưởng nhóm duyệt; mặc định phụ trách nghĩa vụ hồ sơ | Kế toán trưởng nhóm | Được giao VHS | test.kttruong |
+| CFO duyệt | Giám đốc tài chính (CFO) | – | test.cfo |
+| Giám đốc khối duyệt | Giám đốc | Được giao VHS | test.giamdoc |
+| Chủ tịch duyệt bước cuối | Chủ tịch | – | test.chutich |
+| Người chỉ xem | Kiểm soát nội bộ | – | test.ksnb |
+| Duyệt gắn cổ đông cho dòng vốn góp | Kế toán trưởng (phần mềm Kế toán) | Quyền Kế toán trưởng ở phần mềm Kế toán | test.kttruong |
+
+**Kịch bản thử nhanh:**
+
+1. Chuẩn bị: mở Hệ thống › Hồ sơ pháp lý công ty › VHS, xem VHS không có hồ sơ đang chờ duyệt.
+2. Đăng nhập test.ketoan → Hệ thống › Hồ sơ pháp lý công ty › VHS → lập thay đổi địa chỉ trụ sở, đính kèm tệp cho mỗi hồ sơ bắt buộc phần mềm yêu cầu → gửi. Mong đợi: hồ sơ Chờ Kế toán trưởng nhóm.
+3. test.kttruong duyệt ở Đề nghị › Việc chờ tôi duyệt; tiếp theo test.cfo, test.giamdoc. Thử trả lại: test.cfo trả lại kèm lý do, test.ketoan sửa và gửi lại thì hồ sơ bắt đầu lại từ Kế toán trưởng nhóm.
+4. test.chutich duyệt. Mong đợi: hồ sơ hiện hành của VHS có địa chỉ mới; phát sinh các nghĩa vụ hồ sơ có hạn.
+5. test.kttruong mở nghĩa vụ ở Việc chờ tôi duyệt (mục Nghĩa vụ hồ sơ pháp lý), đính kèm bằng chứng, đánh dấu xong. Nếu VHS có Kế toán trưởng nhóm khác thì nghĩa vụ có thể giao cho người đó; Chủ tịch hoặc CFO đổi người phụ trách.
+6. test.ketoan mở phần mềm Kế toán › Danh mục › Hồ sơ pháp lý, vốn góp. Mong đợi: thấy hồ sơ vừa duyệt.

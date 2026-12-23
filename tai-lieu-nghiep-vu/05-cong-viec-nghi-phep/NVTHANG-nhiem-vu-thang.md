@@ -1,12 +1,8 @@
 # Nhiệm vụ tháng `NVTHANG`
 
-> **Loại tài liệu:** Mô tả chức năng đang chạy · **Căn cứ:** Quy định Chủ tịch ngày 19/12/2026 và 20/12/2026; mã nguồn `Timori-Quan-tri-tai-chinh/app/services/work.py` (phần nhiệm vụ tháng) · **Cập nhật:** 21/12/2026
->
-> **Ký hiệu sơ đồ:** `["…"]` một bước công việc · `{"…"}` bước duyệt · khung = các bước thực hiện ở chức năng khác.
+> **Căn cứ:** Quy định Chủ tịch ngày 19/12/2026 và 20/12/2026; mã nguồn `Timori-Quan-tri-tai-chinh/app/services/work.py` (phần nhiệm vụ tháng) · **Cập nhật:** 22/12/2026
 
 **Mô tả:** Đầu mỗi tháng, mỗi người đăng ký các nhiệm vụ của mình và gửi cấp trên trực tiếp duyệt. Cấp trên bổ sung nhiệm vụ, chọn mức ưu tiên và độ phức tạp rồi duyệt hoặc trả lại. Trong tháng, việc được giao tự vào bản nhiệm vụ; người đăng ký ghi tiến độ và tự đánh giá. Cuối tháng, cấp trên chấm từng nhiệm vụ và chốt; phần mềm tính kết quả tháng, xếp mức và áp dụng các khoản trừ do trễ hạn. Kết quả tháng là cơ sở cho Đánh giá cuối năm, Bảng xếp hạng và Hiệu suất.
-
-**Yêu cầu kỹ thuật:** Các hạn đăng ký, duyệt, chốt và khoản trừ điểm áp dụng cho nhiệm vụ từ tháng 01/2027; các tháng trước vẫn đăng ký và chấm được nhưng không bị nhắc hay trừ điểm. Nhiệm vụ kéo dài nhiều tháng khai được tối đa 36 tháng. Chưa có số liệu về khối lượng.
 
 ---
 
@@ -14,48 +10,34 @@
 
 ```mermaid
 flowchart TD
-    A["Nhân viên đăng ký nhiệm vụ, gửi"] --> B{"Cấp trên trực tiếp duyệt"}
+    A["Nhân viên đăng ký nhiệm vụ, gửi"] --> B{"Cấp trên trực tiếp"}
     B -- "Trả lại" --> A
     B -- "Duyệt" --> C["Nhân viên thực hiện, ghi tiến độ, tự đánh giá"]
     subgraph GV["Giao việc"]
         G["Người giao giao việc phát sinh"]
     end
     G --> C
-    C --> D{"Cấp trên chấm và chốt"}
-    D -- "Mở lại" --> E{"Cấp trên của người chấm duyệt kết quả mới"}
-    D -- "Chốt" --> F["Nhân viên xem kết quả, phản hồi"]
-    E --> F
+    C -. "Đăng ký bổ sung" .-> S{"Cấp trên trực tiếp"}
+    S -- "Chấp nhận / Không chấp nhận" --> C
+    C --> D["Cấp trên chấm từng nhiệm vụ, chốt"]
+    D --> F["Nhân viên xem kết quả, phản hồi"]
+    F -. "Cấp trên mở lại, chấm lại" .-> E{"Cấp trên của người chấm"}
+    E -- "Duyệt: ghi kết quả mới / Không duyệt: giữ kết quả cũ" --> F
     F --> H(["Kết thúc"])
 ```
 
-Trước hết ngày 3 của tháng, nhân viên lập bản đăng ký gồm các hạng mục và nhiệm vụ, tự khai chỉ tiêu, mức ưu tiên, độ phức tạp, rồi gửi duyệt. Cấp trên trực tiếp có 3 ngày để xem: có thể bổ sung nhiệm vụ của cấp trên, phải chọn mức ưu tiên và độ phức tạp cho từng nhiệm vụ, rồi duyệt hoặc trả lại kèm lý do. Sau khi duyệt, việc được giao trong tháng tự hiện trong bản; nhân viên được đăng ký bổ sung nhiệm vụ mới nhưng phải chờ cấp trên chấp nhận.
+**Các trường hợp**
 
-Ngày cuối tháng là ngày chấm điểm: nhân viên tự đánh giá từng nhiệm vụ, cấp trên chọn mức cho từng nhiệm vụ rồi chốt trước hết ngày 5 tháng sau. Nhân viên xem kết quả, bấm "Tôi đã xem kết quả" và có thể ghi phản hồi. Nếu cần sửa kết quả đã chốt, cấp trên mở lại, chấm lại và chốt lại; kết quả mới chỉ được ghi nhận khi cấp trên của người chấm duyệt.
-
-**Tuyến duyệt**
-
-Người duyệt, chấm và chốt là cấp trên trực tiếp của người đăng ký, không vượt cấp:
-
-| Người đăng ký | Người duyệt và chấm | Mã |
+| Trường hợp | Các bước duyệt | Mã |
 |---|---|---|
-| Có cấp trên trực tiếp được khai báo | Cấp trên trực tiếp | `manager_of()` |
+| Người đăng ký có cấp trên trực tiếp được khai báo | Cấp trên trực tiếp duyệt, chấm, chốt | `manager_of()` |
 | Chưa khai cấp trên, thuộc công ty đã phân Giám đốc | Giám đốc của công ty đó; nhiều Giám đốc thì ai cũng duyệt được | `plan_approvers()` |
-| Giám đốc, người của phòng ban dùng chung, hoặc công ty chưa có Giám đốc | Chủ tịch | `chairman` |
+| Giám đốc, người của phòng ban dùng chung (phục vụ toàn tập đoàn), hoặc công ty chưa có Giám đốc | Chủ tịch | `chairman` |
 | Chủ tịch | Không cần duyệt; gửi là có hiệu lực; Chủ tịch tự chấm và chốt bản của mình | – |
 
-- Chủ tịch và Giám đốc chỉ duyệt, chấm người mình quản lý trực tiếp, không chấm người cách mình từ hai cấp trở lên.
-- Kết quả đánh giá lại sau khi mở lại một bản đã chốt cần cấp trên của người chấm duyệt. Người chấm là Chủ tịch thì không cần bước này.
-
-**Mốc thời gian** – áp dụng từ tháng 01/2027:
-
-| Mốc | Hạn | Khi trễ | Mã |
-|---|---|---|---|
-| Đăng ký | Hết ngày 3 của tháng (tính cả Thứ Bảy, Chủ nhật). Người vào làm trong tháng: 3 ngày kể từ ngày vào làm | Trừ 5% kết quả tháng của người đăng ký. Ngày 1 và ngày 3 nhắc người chưa gửi; ngày 4 báo cấp trên danh sách người chưa đăng ký | `REG_DEADLINE_DAY` · `REG_PENALTY` |
-| Duyệt | 3 ngày kể từ ngày nhân viên gửi | Trừ 5% kết quả tháng đó của cấp trên | `APPROVE_DAYS` |
-| Ngày chấm | Ngày cuối tháng | Nhắc người chưa tự đánh giá đủ và nhắc cấp trên số bản chờ chấm | `month_last()` |
-| Chốt | Hết ngày 5 tháng sau | Trừ 5% kết quả tháng đó của cấp trên | `GRADE_DEADLINE_DAY` · `LATE_PENALTY` |
-
 ## 2. Sơ đồ trạng thái
+
+### 2.1. Bản nhiệm vụ tháng
 
 ```mermaid
 stateDiagram-v2
@@ -78,16 +60,54 @@ stateDiagram-v2
     closed --> [*]
 ```
 
-Người chưa lập bản cho tháng hiện là "Chưa đăng ký". Bản của Chủ tịch, hoặc của người không tìm được người duyệt, chuyển thẳng từ Nháp sang Đang thực hiện khi gửi. Việc được giao có thể tự tạo bản Nháp cho người nhận nếu họ chưa lập bản tháng đó. Khi cấp trên của người chấm không duyệt kết quả mới, bản trở về Đã chốt đánh giá với kết quả cũ.
+**Ghi chú**
+
+- Người chưa lập bản cho tháng hiện là "Chưa đăng ký".
+- Bản của Chủ tịch, hoặc của người không tìm được người duyệt, chuyển thẳng từ Nháp sang Đang thực hiện khi gửi.
+- Việc được giao, nhiệm vụ chuyển tiếp tự tạo bản Nháp cho người đó nếu họ chưa lập bản tháng đó.
+- Cấp trên của người chấm không duyệt kết quả mới → bản về Đã chốt đánh giá với kết quả cũ (R8).
+- Đăng ký bổ sung là đơn gắn vào bản, không đổi trạng thái bản (xem 2.2).
+
+| Trạng thái | Ý nghĩa | Mã | Mã thao tác dẫn tới |
+|---|---|---|---|
+| Nháp | Người đăng ký đang soạn, chưa gửi | `draft` | `save_plan()` · `recall` · `_link_task()` · `carry_items()` |
+| Chờ duyệt | Đã gửi, chờ cấp trên trực tiếp duyệt | `submitted` | `submit` |
+| Bị trả lại | Cấp trên trả lại kèm lý do; người đăng ký sửa rồi gửi lại | `rejected` | `reject` |
+| Đang thực hiện | Đã duyệt; người đăng ký thực hiện, tự đánh giá; cấp trên chấm | `approved` | `approve` · `submit` (không cần duyệt) · `reopen` |
+| Đã chốt đánh giá | Cấp trên đã chốt; kết quả tháng được ghi nhận | `closed` | `close` · `review_ok` · `review_no` |
+| Kết quả mở lại – chờ cấp trên duyệt | Cấp trên đã mở lại và chấm lại; chờ cấp trên của người chấm duyệt kết quả mới | `review` | `close` (bản đã từng mở lại) |
+
+### 2.2. Đăng ký bổ sung
+
+```mermaid
+stateDiagram-v2
+    state "Chờ chấp nhận" as wait
+    state "Đã chấp nhận" as ok
+    state "Không chấp nhận" as no
+    state "Bị bỏ" as drop
+    [*] --> wait: Người đăng ký thêm nhiệm vụ sau khi bản đã duyệt
+    wait --> ok: Cấp trên chấp nhận
+    wait --> no: Cấp trên không chấp nhận
+    wait --> drop: Dòng bị xóa trước khi trả lời
+    ok --> [*]
+    no --> [*]
+    drop --> [*]
+```
+
+**Ghi chú**
+
+- Chỉ người đăng ký gửi, khi bản đang ở Đang thực hiện. Mỗi nhiệm vụ thêm vào nhóm A là một đơn.
+- Chấp nhận phải chọn ưu tiên và độ phức tạp (R3). Không chấp nhận phải ghi lý do.
+- Còn đơn chờ chấp nhận thì bản không chốt được (R5).
+- Bị bỏ khi người đăng ký hoặc cấp trên xóa dòng đó trước khi chấp nhận.
+- Dòng Không chấp nhận vẫn nằm trên bản nhưng không tính vào kết quả tháng.
 
 | Trạng thái | Ý nghĩa | Mã |
 |---|---|---|
-| Nháp | Người đăng ký đang soạn, chưa gửi | `draft` |
-| Chờ duyệt | Đã gửi, chờ cấp trên trực tiếp duyệt | `submitted` |
-| Bị trả lại | Cấp trên trả lại kèm lý do; người đăng ký sửa rồi gửi lại | `rejected` |
-| Đang thực hiện | Đã duyệt; người đăng ký thực hiện, tự đánh giá; cấp trên chấm | `approved` |
-| Đã chốt đánh giá | Cấp trên đã chốt; kết quả tháng được ghi nhận | `closed` |
-| Kết quả mở lại – chờ cấp trên duyệt | Cấp trên đã mở lại và chấm lại; chờ cấp trên của người chấm duyệt kết quả mới | `review` |
+| Chờ chấp nhận | Nhiệm vụ mới, chưa tính vào kết quả tháng | `extra_status = pending` |
+| Đã chấp nhận | Được tính vào kết quả tháng như nhiệm vụ nhóm A | `extra_status = ok` |
+| Không chấp nhận | Không tính vào kết quả tháng, cấp trên ghi lý do | `extra_status = rejected` |
+| Bị bỏ | Dòng bị xóa, đơn không còn | dòng `work_items` bị xóa |
 
 ## 3. Input & Output
 
@@ -99,7 +119,7 @@ Người chưa lập bản cho tháng hiện là "Chưa đăng ký". Bản của
 | Hạng mục | Không | Tên tối đa 200 ký tự; thuộc nhóm A, B hoặc C (bảng Theo loại) | `work_sections` |
 | Trọng số hạng mục | Không | Từ 0 đến 100; có ô cá nhân và ô cấp trên. Chỉ trọng số cấp trên được dùng để tính kết quả | `weight_self` · `weight_mgr` |
 | Nội dung nhiệm vụ | Có | Tối đa 1.000 ký tự; dòng để trống bị bỏ qua | `description` |
-| Ngày bắt đầu, ngày kết thúc | Không | Ngày kết thúc sau tháng đang đăng ký thì là nhiệm vụ nhiều tháng | `start_date` · `end_date` |
+| Ngày bắt đầu, ngày kết thúc | Không | Ngày kết thúc sau tháng đang đăng ký thì là nhiệm vụ nhiều tháng; kéo dài tối đa 36 tháng | `start_date` · `end_date` |
 | Kết quả mong đợi | Không | Tối đa 1.000 ký tự | `expected` |
 | Mốc từng tháng | Không | Chỉ với nhiệm vụ nhiều tháng: tiến độ lũy kế cần đạt cuối mỗi tháng; bỏ trống thì chia đều, tháng cuối là 100% | `milestones` |
 | Chỉ tiêu | Không | Tối đa 200 ký tự; ô cá nhân và ô cấp trên | `self_target` · `mgr_target` |
@@ -134,8 +154,12 @@ Người chưa lập bản cho tháng hiện là "Chưa đăng ký". Bản của
 | Thông báo duyệt | Khi gửi, duyệt, trả lại, đăng ký bổ sung, chấp nhận hoặc không chấp nhận bổ sung, cấp trên cập nhật bản | Cấp trên trực tiếp hoặc người đăng ký | `_notify()` |
 | Thông báo kết quả | Khi chốt, mở lại, trình duyệt và duyệt kết quả sau mở lại, khi nhân viên phản hồi | Người được đánh giá, cấp trên trực tiếp, cấp trên của người chấm | `_notify()` |
 | Nhắc hạn | Ngày 1, 3, 4 của tháng và ngày cuối tháng | Người chưa đăng ký, chưa tự đánh giá; cấp trên có bản chờ chấm | `reg_remind()` · `grade_day_remind()` |
-| Cảnh báo Không đạt hai tháng liền | Khi chốt mà tháng này và tháng trước đều dưới 50% | Người đó, cấp trên trực tiếp, người chốt, Trưởng phòng HCNS | `low_streak()` |
-| Số liệu cho báo cáo | Mỗi khi xem | Đánh giá cuối năm, Bảng xếp hạng năm và quý, Hiệu suất, Điều hành nhân sự | `year_review()` · `ranking()` · `performance()` · `stats()` |
+| Cảnh báo Không đạt hai tháng liền | Khi chốt mà tháng này và tháng trước đều dưới 50% | Cảnh báo nguy cơ bị cho nghỉ việc, gửi người đó, cấp trên trực tiếp, người chốt, Trưởng phòng HCNS | `low_streak()` |
+| Việc chờ xử lý | Mỗi khi xem, bản tin nhắc việc hằng ngày | Việc chờ tôi duyệt và bản tin: số bản chờ duyệt, chờ chấm, đăng ký bổ sung chờ chấp nhận, kết quả mở lại chờ duyệt | – |
+| Đánh giá cuối năm | Mỗi khi xem | Mức cả năm từ các tháng đã chốt: cần từ 6 tháng có kết quả; từ 3 tháng Không đạt thì không vượt mức Chưa đạt. Giám đốc và Chủ tịch ghi thêm xếp loại cuối năm | `year_review()` |
+| Bảng xếp hạng | Mỗi khi xem | Xếp hạng công khai theo năm (cần từ 6 tháng có kết quả) và theo quý (cần từ 2 tháng), toàn tập đoàn và trong từng công ty | `ranking()` |
+| Thống kê Hiệu suất | Mỗi khi xem | Trang Hiệu suất: số nhiệm vụ theo 5 mức đánh giá, theo độ phức tạp và mức ưu tiên; điểm bình quân từng người; kèm việc được giao (xong, đúng hạn, quá hạn) và ngày nghỉ, đi muộn. Chỉ tính người mình được xem | `stats()` |
+| Số liệu cho báo cáo khác | Mỗi khi xem | Điều hành nhân sự, Hiệu quả nhân sự: kết quả tháng theo người, phòng ban, công ty | `performance()` |
 | Lịch sử | Mỗi thao tác, kể cả thao tác phần mềm tự làm | Ai làm, lúc nào, ghi chú | `log()` |
 
 **Mức đánh giá** – năm mức dùng cho từng nhiệm vụ và cho kết quả tháng. Cấp trên chấm bằng cách chọn mức, không nhập con số; mỗi mức có một giá trị đại diện để tính bình quân:
@@ -150,63 +174,63 @@ Người chưa lập bản cho tháng hiện là "Chưa đăng ký". Bản của
 
 ## 4. Quy tắc & Edge case
 
-*R là quy tắc luôn phải đúng. E là tình huống đặc biệt và cách phần mềm xử lý. Dấu ⚠ đánh dấu chỗ phần mềm hiện chưa làm đúng. Khi góp ý, vui lòng ghi kèm mã (ví dụ "sửa R5").*
-
 **Quy tắc**
 
 *Đăng ký và duyệt*
 
-- **R1** Mỗi người có một bản nhiệm vụ cho mỗi tháng.
-- **R2** Chỉ cấp trên trực tiếp được duyệt, trả lại, chấm, chốt và mở lại bản của một người; người đăng ký không tự duyệt hay tự chấm, trừ Chủ tịch với bản của chính mình.
-- **R3** Người đăng ký chỉ sửa nội dung kế hoạch khi bản ở Nháp hoặc Bị trả lại. Sau khi duyệt, người đăng ký chỉ ghi tiến độ, tự đánh giá và thêm nhiệm vụ đăng ký bổ sung.
-- **R4** Phần mềm chỉ ghi những ô người lưu được phép sửa ở trạng thái hiện tại; các ô khác giữ nguyên.
-- **R5** Nhóm B chỉ cấp trên thêm và sửa, và bị khóa sau khi duyệt. Nhóm C chỉ đến từ việc được giao, không ai thêm tay.
-- **R6** Trước khi duyệt, cấp trên phải tự chọn mức ưu tiên và độ phức tạp cho mọi nhiệm vụ nhóm A và B; phần mềm không lấy theo ô người đăng ký khai.
-- **R7** Trả lại, mở lại, không duyệt kết quả sau mở lại và không chấp nhận đăng ký bổ sung đều phải ghi lý do.
-- **R8** Nhiệm vụ đăng ký bổ sung chỉ được tính vào kết quả tháng khi cấp trên chấp nhận; để chấp nhận, cấp trên phải chọn mức ưu tiên và độ phức tạp cho nhiệm vụ đó.
+- **R1** Chỉ cấp trên trực tiếp (TOCHUC-R2) được duyệt, trả lại, chấm, chốt và mở lại bản của một người, không vượt cấp.
+  - Chủ tịch và Giám đốc không chấm người cách mình từ hai cấp trở lên.
+  - Không ai tự duyệt, tự chấm bản của mình, trừ Chủ tịch.
+- **R2** Bản phải có ít nhất một nhiệm vụ mới gửi được. Người đăng ký chỉ sửa kế hoạch khi bản ở Nháp hoặc Bị trả lại; sau khi duyệt chỉ ghi tiến độ, tự đánh giá và đăng ký bổ sung.
+- **R3** Cấp trên phải tự chọn mức ưu tiên và độ phức tạp ở ô cấp trên, không lấy theo ô người đăng ký khai:
+  - Khi duyệt bản: cho mọi nhiệm vụ nhóm A và B.
+  - Khi chấp nhận đăng ký bổ sung: cho nhiệm vụ đó.
+- **R4** Nhóm C đi theo Giao việc:
+  - Việc được giao tự vào bản của người chính và từng người phối hợp.
+  - Việc bị hủy → bỏ dòng chưa chấm. Việc bị dừng → giữ dòng, chấm phần đã làm (GIAOVIEC-R11).
+  - Bản tháng này đã chốt → việc vào bản tháng sau (GIAOVIEC-E2).
 
 *Chấm và tính kết quả*
 
-- **R9** Chỉ chốt được khi mọi nhiệm vụ được tính đã có kết quả cấp trên chấm và không còn nhiệm vụ đăng ký bổ sung nào đang chờ.
-- **R10** Kết quả tháng là bình quân kết quả cấp trên chấm, tính theo sức nặng của từng nhiệm vụ. Sức nặng bằng hệ số ưu tiên (Cao 3, Trung bình 2, Thấp 1) nhân hệ số độ phức tạp (Phức tạp 1,5; Bình thường 1; Đơn giản 0,75), lấy theo ô cấp trên, ô cấp trên trống thì lấy ô cá nhân. Nếu cấp trên khai trọng số hạng mục, phần mềm chia theo trọng số hạng mục trước rồi mới chia theo sức nặng trong từng hạng mục.
-- **R11** Có nhiệm vụ ưu tiên Cao bị Không đạt thì kết quả tháng cao nhất là mức Chưa hoàn thành, cần nỗ lực hơn. Từ một nửa sức nặng trở lên bị Không đạt thì kết quả tháng là Không đạt.
-- **R12** Kết quả sau khi mở lại một bản đã chốt chỉ được ghi nhận khi cấp trên của người chấm duyệt; không duyệt thì giữ nguyên kết quả cũ.
-- **R13** Không đạt (dưới 50%) hai tháng liền thì phần mềm cảnh báo nguy cơ bị cho nghỉ việc.
+- **R5** Chỉ chốt được khi mọi nhiệm vụ được tính đã được cấp trên chấm và không còn đăng ký bổ sung đang chờ.
+- **R6** Kết quả tháng là bình quân kết quả cấp trên chấm, tính theo sức nặng từng nhiệm vụ.
+  - Sức nặng = hệ số ưu tiên (Cao 3, Trung bình 2, Thấp 1) × hệ số độ phức tạp (Phức tạp 1,5; Bình thường 1; Đơn giản 0,75). Lấy ô cấp trên; ô cấp trên trống thì lấy ô cá nhân.
+  - Có trọng số hạng mục thì chia theo hạng mục trước, rồi theo sức nặng trong từng hạng mục.
+- **R7** Có nhiệm vụ ưu tiên Cao bị Không đạt → kết quả tháng cao nhất là Chưa hoàn thành, cần nỗ lực hơn. Từ một nửa sức nặng trở lên bị Không đạt → kết quả tháng là Không đạt.
+- **R8** Mở lại bản đã chốt:
+  - Bản về Đang thực hiện; kết quả, xác nhận đã xem và phản hồi cũ được lưu lại.
+  - Chốt lại phải được cấp trên của người chấm duyệt. Không duyệt → khôi phục toàn bộ kết quả cũ.
+  - Người chấm là Chủ tịch thì không cần bước duyệt.
 
-*Hạn và khoản trừ (từ tháng 01/2027)*
+*Hạn và khoản trừ*
 
-- **R14** Người đăng ký gửi lần đầu sau hạn đăng ký bị trừ 5% kết quả tháng đó. Chủ tịch không bị trừ.
-- **R15** Cấp trên chậm duyệt (quá 3 ngày kể từ ngày nhân viên gửi) hoặc chậm chốt (quá ngày 5 tháng sau) bị trừ 5% kết quả tháng đó của chính mình. Mỗi tháng chỉ trừ một lần, dù chậm với bao nhiêu nhân viên và dù chậm cả hai việc. Chủ tịch không bị trừ.
-- **R16** Tháng không đăng ký (người đã vào làm, không phải Chủ tịch) được tính 0 điểm khi đánh giá cuối năm và xếp hạng.
+- **R9** Hạn và khoản trừ áp dụng cho nhiệm vụ từ tháng 01/2027. Các tháng trước vẫn đăng ký, chấm và chốt được nhưng không bị nhắc hay trừ điểm.
+
+  | Mốc | Hạn | Khi trễ | Mã |
+  |---|---|---|---|
+  | Đăng ký | Hết ngày 3 của tháng (tính cả Thứ Bảy, Chủ nhật). Người vào làm trong tháng: 3 ngày kể từ ngày vào làm | Trừ 5% kết quả tháng của người đăng ký. Ngày 1 và ngày 3 nhắc người chưa gửi; ngày 4 báo cấp trên danh sách người chưa đăng ký | `REG_DEADLINE_DAY` · `REG_PENALTY` |
+  | Duyệt | 3 ngày kể từ ngày nhân viên gửi | Trừ 5% kết quả tháng đó của cấp trên | `APPROVE_DAYS` |
+  | Ngày chấm | Ngày cuối tháng | Nhắc người chưa tự đánh giá đủ và nhắc cấp trên số bản chờ chấm | `month_last()` |
+  | Chốt | Hết ngày 5 tháng sau | Trừ 5% kết quả tháng đó của cấp trên | `GRADE_DEADLINE_DAY` · `LATE_PENALTY` |
+
+  - Người đăng ký chỉ bị trừ khi gửi lần đầu sau hạn.
+  - Cấp trên mỗi tháng chỉ bị trừ một lần, dù chậm với bao nhiêu nhân viên, dù chậm cả duyệt lẫn chốt. Bản của cấp trên đã chốt vẫn bị trừ khi phát hiện chậm.
+  - Chủ tịch không bị trừ.
+- **R10** Tháng không đăng ký được tính 0 điểm khi đánh giá cuối năm và xếp hạng. Không áp dụng cho Chủ tịch. Tháng trước khi vào làm thì không bị nhắc, không bị tính 0 điểm.
 
 *Chung*
 
-- **R17** Nhiệm vụ tự đăng ký kéo dài nhiều tháng, chưa đạt 100%, tự chuyển sang bản tháng sau; dòng chuyển tiếp không xóa được, muốn dừng thì cấp trên sửa ngày kết thúc.
-- **R18** Mọi thao tác trên bản nhiệm vụ đều được ghi vào lịch sử.
+- **R11** Nhiệm vụ nhiều tháng (ngày kết thúc ở tháng sau): mỗi tháng một dòng, chấm phần làm được trong tháng.
+  - Nhiệm vụ tự đăng ký chưa đạt 100% tự chuyển sang bản tháng sau. Dòng chuyển tiếp không xóa được; muốn dừng thì cấp trên sửa ngày kết thúc.
+  - Việc được giao còn dở: dòng tháng cũ ghi tiến độ lúc hết tháng, gợi ý mức theo mốc của tháng; bản tháng mới có dòng "chuyển tiếp" kèm số ngày trễ hạn.
 
 **Edge case**
 
-*Khi đăng ký và duyệt*
-
-- **E1** Gửi bản chưa có nhiệm vụ nào → phần mềm chặn.
-- **E2** Nhân viên muốn sửa bản đang chờ duyệt → rút lại về Nháp, sửa rồi gửi lại (R3).
-- **E3** Cấp trên duyệt khi còn nhiệm vụ chưa chọn ưu tiên hoặc độ phức tạp → phần mềm chặn và cho biết còn bao nhiêu nhiệm vụ thiếu (R6).
-- **E4** Người vào làm giữa tháng → hạn đăng ký là 3 ngày kể từ ngày vào làm; người vào làm sau tháng đó không bị nhắc và không bị tính 0 điểm cho tháng đó (R14, R16).
-- **E5** Người chưa được khai cấp trên → bản đến Giám đốc công ty hoặc Chủ tịch theo bảng Tuyến duyệt.
-- **E6** Công ty có nhiều Giám đốc cùng được giao và nhân viên chưa khai cấp trên → Giám đốc nào cũng duyệt, chấm được. ⚠ Hiện khi bản bị chậm duyệt hoặc chậm chốt, tất cả các Giám đốc này đều bị trừ 5%, kể cả người không phụ trách trực tiếp (R15).
-- **E7** Nhân viên và cấp trên cùng mở và lưu một bản → mỗi người chỉ ghi phần của mình. ⚠ Hiện người lưu sau gửi lên toàn bộ danh sách nhiệm vụ đã mở trước đó, nên nhiệm vụ người kia vừa thêm (kể cả đăng ký bổ sung) có thể bị xóa mà không báo.
-- **E8** Đổi cấp trên trực tiếp giữa tháng → người duyệt, chấm là cấp trên tại thời điểm thao tác; bản đang chờ chuyển sang cấp trên mới.
-
-*Khi chấm và chốt*
-
-- **E9** Chốt khi còn nhiệm vụ chưa chấm hoặc còn đăng ký bổ sung đang chờ → phần mềm chặn và cho biết còn bao nhiêu (R9).
-- **E10** Nhân viên tự đánh giá đủ mọi nhiệm vụ → phần mềm ghi lịch sử; cấp trên được nhắc theo ngày chấm (ngày cuối tháng), không nhắc từng lần.
-- **E11** Việc được giao bị hủy → dòng chưa chấm bị gỡ khỏi bản. Việc bị dừng → dòng được giữ với tiến độ lúc dừng để chấm phần đã làm (GIAOVIEC-R11).
-- **E12** Việc được giao khi bản tháng hiện tại đã chốt → việc được ghi vào bản tháng sau (GIAOVIEC-E3).
-- **E13** Việc được giao còn dở khi sang tháng mới → dòng tháng cũ được ghi tiến độ lúc hết tháng và gợi ý mức tự đánh giá theo mốc của tháng đó; bản tháng mới có dòng mới ghi rõ "chuyển tiếp" và số ngày trễ hạn nếu có.
-- **E14** Cấp trên mở lại bản đã chốt → bản về Đang thực hiện, kết quả, xác nhận đã xem và phản hồi cũ được cất lại. Nếu cấp trên của người chấm không duyệt kết quả mới, toàn bộ kết quả cũ được khôi phục (R12).
-- **E15** Bản của chính cấp trên đã chốt khi phần mềm phát hiện họ chậm duyệt, chậm chốt → khoản trừ 5% được trừ ngay vào kết quả đã chốt (R15).
-- **E16** Bản của tháng trước 01/2027 → không nhắc hạn và không trừ điểm, nhưng vẫn chấm và chốt được.
+- **E1** Công ty có nhiều Giám đốc, nhân viên chưa khai cấp trên → Giám đốc nào cũng duyệt, chấm được. ⚠ Hiện khi chậm duyệt, chậm chốt, tất cả các Giám đốc này đều bị trừ 5%.
+- **E2** Nhân viên và cấp trên cùng mở, cùng lưu một bản → mỗi người chỉ ghi phần của mình. ⚠ Hiện người lưu sau có thể làm mất nhiệm vụ người kia vừa thêm (kể cả đăng ký bổ sung) mà không báo.
+- **E3** Cấp trên xóa nhiệm vụ của bản đã duyệt (kể cả bổ sung đã chấp nhận) → phải ghi lại nhiệm vụ nào bị xóa. ⚠ Hiện xóa được mà lịch sử chỉ ghi "Cấp trên cập nhật".
+- **E4** Đổi cấp trên giữa tháng → người duyệt, chấm là cấp trên tại lúc thao tác; bản đang chờ chuyển sang cấp trên mới (TOCHUC-E1).
+- **E5** Cấp trên chấm khi bản còn Nháp hoặc Chờ duyệt → phải bị chặn. ⚠ Hiện màn hình không cho, nhưng gửi thẳng lên phần mềm từ trang Nhiệm vụ tháng thì điểm vẫn được ghi.
 
 ## 5. Phân quyền
 
@@ -219,28 +243,38 @@ Người chưa lập bản cho tháng hiện là "Chưa đăng ký". Bản của
 | Chủ tịch | Xem tất cả; duyệt, chấm người mình quản lý trực tiếp; bản của chính mình không cần duyệt và tự chốt | `chairman` |
 | Quản trị hệ thống, tài khoản đã tắt chức năng Công việc | Không dùng chức năng này | `admin` · `work_off` |
 
-## 6. Thuật ngữ
+## 6. Trang chức năng
 
-| Thuật ngữ | Nghĩa | Mã |
-|---|---|---|
-| Chặn | Phần mềm không cho thực hiện tiếp và hiện rõ lý do | API trả lỗi 4xx kèm lý do; không chỉ ẩn nút |
-| Cấp trên trực tiếp | Người được chỉ định riêng cho nhân viên; nếu không có thì là trưởng phòng của nhân viên, rồi trưởng phòng cấp trên | `manager_of()` |
-| Hạng mục | Nhóm các nhiệm vụ cùng chủ đề trong bản đăng ký | `work_sections` |
-| Sức nặng | Hệ số ưu tiên nhân hệ số độ phức tạp của một nhiệm vụ, dùng để tính bình quân | `item_weight()` |
-| Đăng ký bổ sung | Nhiệm vụ người đăng ký thêm vào nhóm A sau khi bản đã duyệt; chờ cấp trên chấp nhận | `extra_status` |
-| Nhiệm vụ nhiều tháng | Nhiệm vụ có ngày kết thúc ở tháng sau; mỗi tháng có một dòng và được chấm phần làm được trong tháng | `milestones` · `carried_from` |
-| Mở lại | Cấp trên đưa bản đã chốt về Đang thực hiện để chấm lại | `reopen` |
-| Ngày chấm | Ngày cuối cùng của tháng | `month_last()` |
-| Phòng ban dùng chung | Phòng ban phục vụ toàn tập đoàn, không thuộc riêng công ty nào | `company_id = 0` |
-| HCNS | Hành chính nhân sự | `hr` · `hr_head` |
-
-## 7. Chức năng liên quan
-
-| Chức năng | Liên quan thế nào |
+| Trang | Chức năng |
 |---|---|
-| Giao việc | Đưa việc được giao vào nhóm C; cung cấp tiến độ, hạn, số ngày trễ và mức người giao đánh giá để cấp trên chấm |
-| Phòng ban & cấp trên (Hồ sơ nhân sự) | Xác định cấp trên trực tiếp, Giám đốc công ty và ngày vào làm của từng người |
-| Đánh giá cuối năm | Lấy kết quả các tháng đã chốt để tính mức cả năm (cần từ 6 tháng có kết quả; từ 3 tháng Không đạt thì không vượt mức Chưa đạt); Giám đốc và Chủ tịch ghi thêm xếp loại cuối năm |
-| Bảng xếp hạng | Xếp hạng công khai theo năm (cần từ 6 tháng có kết quả) và theo quý (cần từ 2 tháng), toàn tập đoàn và trong từng công ty |
-| Hiệu suất, Điều hành nhân sự, Hiệu quả nhân sự | Lấy kết quả tháng để thống kê theo người, phòng ban, công ty |
-| Bản tin nhắc việc hằng ngày, Việc chờ tôi duyệt | Hiện số bản chờ duyệt, chờ chấm, đăng ký bổ sung chờ chấp nhận, kết quả mở lại chờ duyệt |
+| **Công việc & Nghỉ phép** | |
+| ├ Nhiệm vụ tháng | Lập, gửi, rút lại, ghi tiến độ, tự đánh giá, đăng ký bổ sung, xem kết quả, phản hồi; cấp trên duyệt, trả lại, chấp nhận bổ sung, chấm, chốt, mở lại |
+| ├ Chấm điểm | Chấm từng nhiệm vụ của cấp dưới (dùng được trên điện thoại) |
+| ├ Đánh giá cuối năm | Xem kết quả 12 tháng, ghi xếp loại cuối năm |
+| ├ Bảng xếp hạng | Xem hạng theo năm, theo quý |
+| └ Hiệu suất | Xem thống kê theo khoảng tháng, lọc người, phòng ban, công ty |
+
+## 7. Tài khoản kiểm thử
+
+Mỗi người tham gia luồng cần một tài khoản có vai trò dưới đây. Tài khoản test và mật khẩu chung: [TAI-KHOAN-TEST.md](../TAI-KHOAN-TEST.md).
+
+| Người trong luồng | Vai trò cần có | Điều kiện thêm | Tài khoản test |
+|---|---|---|---|
+| Người đăng ký | Bất kỳ vai trò nào trừ Quản trị hệ thống | Có cấp trên trực tiếp | test.nhanvien |
+| Cấp trên trực tiếp (duyệt, chấm, chốt, mở lại) | Bất kỳ vai trò nào | Là cấp trên trực tiếp của người đăng ký | test.truongbp |
+| Cấp trên của người chấm (duyệt kết quả sau mở lại) | Bất kỳ vai trò nào | Là cấp trên trực tiếp của test.truongbp | test.giamdoc |
+| Giám đốc đăng ký bản của mình | Giám đốc khối (màn hình phân quyền ghi "Giám đốc nhóm") | Bản của Giám đốc do Chủ tịch duyệt | test.giamdoc |
+| Chủ tịch | Chủ tịch | Duyệt, chấm bản của Giám đốc; bản của mình không cần duyệt | test.chutich |
+| Người xem Đánh giá cuối năm, nhận cảnh báo Không đạt hai tháng liền | Trưởng phòng HCNS, Nhân viên HCNS | Cả hai xem Đánh giá cuối năm; chỉ Trưởng phòng HCNS nhận cảnh báo | test.truonghcns · test.hcns |
+| Người chưa khai cấp trên (mục 1, Các trường hợp) | Bất kỳ | Không có cấp trên, phòng ban không có trưởng phòng | test.khongcaptren (không thuộc phòng ban nào, không khai cấp trên) |
+| Người vào làm giữa tháng (R10) | Bất kỳ | Ngày vào làm trong tháng đang thử | test.thuviec (vào làm 15/12/2026) |
+| Hai Giám đốc cùng một công ty (E1) | Giám đốc khối | Hai Giám đốc cùng được giao một công ty, nhân viên chưa khai cấp trên | Chưa có – cần tạo thêm |
+
+**Kịch bản thử nhanh:**
+
+1. Đăng nhập test.nhanvien → Công việc & Nghỉ phép › Nhiệm vụ tháng → tháng hiện tại → thêm một hạng mục với hai nhiệm vụ → Gửi. Mong đợi: Chờ duyệt.
+2. Đăng nhập test.truongbp → Đề nghị › Việc chờ tôi duyệt (hoặc Nhóm của tôi) → mở bản → bấm Duyệt khi chưa chọn ưu tiên, độ phức tạp. Mong đợi: bị chặn (R3). Chọn đủ hai ô ở cột cấp trên, Lưu, Duyệt. Mong đợi: Đang thực hiện.
+3. test.nhanvien tự đánh giá từng nhiệm vụ và thêm một nhiệm vụ đăng ký bổ sung. test.truongbp chấp nhận nhiệm vụ bổ sung (chọn ưu tiên, độ phức tạp).
+4. test.truongbp → Công việc & Nghỉ phép › Chấm điểm → chọn mức cho từng nhiệm vụ → Chốt. Mong đợi: Đã chốt đánh giá, có mức tháng; test.nhanvien bấm "Tôi đã xem kết quả".
+5. test.truongbp mở lại bản (ghi lý do), chấm lại, chốt. Mong đợi: Kết quả mở lại – chờ cấp trên duyệt. Đăng nhập test.giamdoc → Đề nghị › Việc chờ tôi duyệt → duyệt. Mong đợi: kết quả mới được ghi nhận.
+6. Lưu ý: hạn đăng ký, duyệt, chốt và khoản trừ chỉ áp dụng từ tháng 01/2027, nên khi thử ở tháng 12/2026 sẽ không có nhắc hạn hay trừ 5%.

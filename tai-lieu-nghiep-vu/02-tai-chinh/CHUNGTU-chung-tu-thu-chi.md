@@ -1,12 +1,8 @@
 # Chứng từ thu chi `CHUNGTU`
 
-> **Loại tài liệu:** Mô tả chức năng đang chạy · **Căn cứ:** Mô hình Tài chính – Kế toán TIMORI GROUP (v06) và các quyết định của Chủ tịch ghi trong mã nguồn; mã nguồn `Timori-Quan-tri-tai-chinh/app/services/workflow.py`, `app/modules/*.py`, `app/permissions.py`, `app/services/docfiles.py` · **Cập nhật:** 21/12/2026
->
-> **Ký hiệu sơ đồ:** `["…"]` một bước công việc · `{"…"}` bước duyệt · khung = các bước thực hiện ở chức năng khác.
+> **Căn cứ:** Mô hình Tài chính – Kế toán TIMORI GROUP (v06) và các quyết định của Chủ tịch ghi trong mã nguồn; mã nguồn `Timori-Quan-tri-tai-chinh/app/services/workflow.py`, `app/modules/*.py`, `app/permissions.py`, `app/services/docfiles.py` · **Cập nhật:** 22/12/2026
 
 **Mô tả:** Mọi khoản tiền vào, tiền ra trên tài khoản ngân hàng và quỹ tiền mặt của các công ty trong Group đều đi qua một chứng từ trên TIMORI ONE. Kế toán lập chứng từ (hoặc phần mềm tự lập từ đề nghị, hợp đồng, bảng lương, sao kê), chứng từ đi qua các cấp duyệt theo số tiền và tính chất khoản, Ngân quỹ chi tiền và phần mềm ghi sổ quỹ. Sau đó Kiểm soát nội bộ hậu kiểm; chứng từ sai chỉ sửa hoặc hủy được khi Chủ tịch đồng ý. Chứng từ đã ghi sổ được phần mềm kế toán lấy về để hạch toán. Năm phân hệ dùng chung luồng này: Thu Chi & Vay nợ, Thanh toán đối tác, Quỹ TM & tạm ứng, Thanh toán lương và Hồ sơ vay.
-
-**Yêu cầu kỹ thuật:** Mỗi tệp đính kèm không quá 10 MB. Nhập bảng lương từ Excel tối đa 3.000 dòng, tệp tối đa 5 MB. Ngưỡng N khai báo theo từng nhóm công ty, mặc định 200 triệu đồng; ngưỡng riêng cho lương và tạm ứng / trả trước đối tác mặc định 200 triệu đồng. Mỗi trang danh sách hiện 200 chứng từ. Mỗi chứng từ chờ duyệt được nhắc tối đa 1 lần trong 4 giờ. Chưa có số liệu về khối lượng chứng từ.
 
 ---
 
@@ -20,36 +16,27 @@ flowchart TD
     A["Kế toán lập, đính kèm chứng từ gốc, gửi"] --> B{"Duyệt theo tuyến"}
     S --> B
     B -- "Trả lại" --> A
-    B -- "Duyệt xong, có tiền ra" --> C["Ngân quỹ chi, ghi số UNC"]
-    B -- "Duyệt xong, không có tiền ra" --> H
+    B -- "Đồng ý, có tiền ra" --> C["Ngân quỹ chi, ghi số UNC"]
+    B -- "Đồng ý, không có tiền ra" --> H
     C --> H["KSNB hậu kiểm"]
     H --> F(["Kết thúc"])
     H -- "Phát hiện sai" --> R["Người liên quan đề nghị mở lại / hủy"]
-    R --> G{"Chủ tịch duyệt"}
+    R --> G{"Chủ tịch"}
     G -- "Đồng ý mở lại" --> A
-    G -- "Đồng ý hủy / Không đồng ý" --> F
+    G -- "Đồng ý hủy" --> X(["Đã hủy"])
+    G -- "Không đồng ý" --> F
 ```
 
-Kế toán viên lập chứng từ ở một trong năm phân hệ, đính kèm chứng từ gốc rồi gửi đi duyệt. Khi gửi, phần mềm lập tuyến duyệt cho riêng chứng từ đó (bảng dưới). Chứng từ lần lượt qua từng bước; người giữ bước có thể đồng ý hoặc trả lại cho người lập sửa. Với khoản có tiền ra, bước cuối là Ngân quỹ chi tiền trên ngân hàng hoặc quỹ và ghi số UNC; khi Ngân quỹ xác nhận, phần mềm ghi sổ. Khoản không có tiền ra được ghi sổ ngay khi bước duyệt cuối đồng ý. Sau khi ghi sổ, Kiểm soát nội bộ hậu kiểm. Nếu phát hiện sai, người lập, người đã duyệt hoặc người đang giữ bước đề nghị mở lại hoặc hủy; chỉ Chủ tịch quyết định.
-
-Nhiều chứng từ không do kế toán lập tay mà được phần mềm lập sẵn: từ Đề nghị tạm ứng / thanh toán, từ đề nghị thanh toán hợp đồng, từ bảng lương, từ dòng sao kê ngân hàng. Các chứng từ này đi vào cùng luồng duyệt.
-
-**Tuyến duyệt**
-
-Tuyến duyệt phụ thuộc vào số tiền so với ngưỡng N, tính chất khoản và tổ chức của công ty. Các tuyến cơ bản:
+**Các trường hợp**
 
 | Trường hợp | Các bước duyệt | Mã |
 |---|---|---|
 | Khoản chi đến N | KTTH kiểm tra → Kế toán trưởng nhóm → CFO → Giám đốc nhóm → Ngân quỹ chi | `chk → ktt → ctl → dir → pay` |
-| Khoản chi trên N | KTTH kiểm tra → Kế toán trưởng nhóm → CFO → KSNB kiểm tra trước → Giám đốc nhóm → Chủ tịch → Ngân quỹ chi | `chk → ktt → ctl → pre → dir → chair → pay` |
+| Khoản chi trên N | KTTH kiểm tra → Kế toán trưởng nhóm → CFO → KSNB (Kiểm soát nội bộ) kiểm tra trước → Giám đốc nhóm → Chủ tịch → Ngân quỹ chi | `chk → ktt → ctl → pre → dir → chair → pay` |
 | Giao dịch đặc biệt (xem bảng Theo loại) | KTTH kiểm tra → Kế toán trưởng nhóm → CFO → KSNB kiểm tra trước → Chủ tịch → Ngân quỹ chi nếu có tiền ra. Giám đốc nhóm không duyệt | `chk → ktt → ctl → pre → chair (→ pay)` |
 | Khoản thu đến N / trên N | Như khoản chi cùng mức, không có bước Ngân quỹ chi | `chk → ktt → ctl → dir` · `… → pre → dir → chair` |
 | Không phát sinh tiền (Quyết toán tạm ứng) | KTTH kiểm tra → Kế toán trưởng nhóm | `chk → ktt` |
-
-Tuyến cơ bản được điều chỉnh như sau:
-
-| Điều kiện | Điều chỉnh | Mã |
-|---|---|---|
+| Khoản vay ở Thu Chi & Vay nợ, Hồ sơ vay | Tuyến riêng, xem bảng Theo loại | – |
 | Công ty chưa có Kế toán trưởng nhóm | Bỏ bước Kế toán trưởng nhóm | `ktt` |
 | Công ty chưa có tài khoản Giám đốc nhóm | Chủ tịch duyệt thay ở bước Giám đốc nhóm (khoản đến N) hoặc bỏ bước Giám đốc nhóm (khoản trên N) | `dir → chair` |
 | KTTH là người lập (lập thay kế toán viên vắng) | Bỏ bước KTTH kiểm tra; Kế toán trưởng nhóm kiểm tra đầu tiên, chưa có thì CFO | `is_proxy()` |
@@ -57,11 +44,9 @@ Tuyến cơ bản được điều chỉnh như sau:
 | KTTH tiếp nhận thay ở bước Kế toán viên | Bỏ luôn bước KTTH kiểm tra | `ktv` |
 | Ngày chứng từ thuộc thời gian công ty tạm ngừng kinh doanh | Thêm bước Chủ tịch (trước Ngân quỹ chi) nếu tuyến chưa có | `suspension.route_note()` |
 
-- Lương và tạm ứng / trả trước cho đối tác dùng ngưỡng riêng thay cho N.
-- Thu Chi & Vay nợ và Hồ sơ vay có các tuyến riêng cho khoản vay; xem bảng Theo loại.
-- Khoản qua bước Chủ tịch được đánh dấu "Trên ngưỡng N / đặc biệt"; người duyệt phải nhập lại mật khẩu khi duyệt (xem E13).
-
 ## 2. Sơ đồ trạng thái
+
+### 2.1. Chứng từ
 
 ```mermaid
 stateDiagram-v2
@@ -86,21 +71,62 @@ stateDiagram-v2
     cancelled --> [*]
 ```
 
-Sơ đồ thể hiện tuyến thường gặp của khoản đến N. Trạng thái chờ của chứng từ chính là bước đang chờ trong tuyến, nên chứng từ có thể đi qua các trạng thái Chờ Kế toán viên, Chờ Kế toán trưởng, Chờ KSNB, Chờ Chủ tịch tùy tuyến. Ở mọi trạng thái chờ, người giữ bước có thể trả lại về Nháp. Chứng từ đang chờ cũng có thể được mở lại về Nháp hoặc hủy khi Chủ tịch đồng ý. Chứng từ lập sẵn từ đề nghị hoặc từ bảng lương, khi bị trả lại, chuyển thẳng sang Đã hủy (xem E20). Hậu kiểm và đề nghị mở lại / hủy là dấu đánh trên chứng từ, không phải trạng thái riêng.
+**Ghi chú**
+
+- Sơ đồ vẽ tuyến thường gặp của khoản đến N. Tùy tuyến, chứng từ còn qua Chờ Kế toán viên tiếp nhận, Chờ Kế toán trưởng duyệt, Chờ KSNB kiểm tra, Chờ Chủ tịch.
+- Ở mọi trạng thái chờ, người giữ bước trả lại được về Nháp.
+- Chứng từ lập sẵn từ đề nghị hoặc bảng lương bị trả lại → Đã hủy (E13).
+- Chứng từ đang chờ cũng mở lại về Nháp hoặc hủy được khi Chủ tịch đồng ý (xem 2.2).
+- Nháp chưa gửi thì người lập xóa hẳn được.
+- Hậu kiểm là dấu trên chứng từ Đã ghi sổ, không phải trạng thái riêng. Chỉ KSNB đánh dấu, chỉ với chứng từ đã ghi sổ.
+
+| Trạng thái | Ý nghĩa | Mã | Mã thao tác dẫn tới |
+|---|---|---|---|
+| Nháp | Người lập đang soạn, hoặc chứng từ bị trả lại, hoặc đã được mở lại | `draft` | `create` · `reject` · `reopen` |
+| Chờ Kế toán viên tiếp nhận | Chứng từ lập sẵn từ đề nghị / hợp đồng chờ kế toán viên kiểm tra hồ sơ | `ktv` | `submit` |
+| Chờ KTTH kiểm tra | Chờ KTTH (hoặc kế toán viên lương với bảng lương) kiểm tra hồ sơ | `chk` | `submit` · `approve` |
+| Chờ Kế toán trưởng duyệt | Chờ Kế toán trưởng nhóm phụ trách công ty | `ktt` | `submit` · `approve` |
+| Chờ CFO duyệt | Chờ Giám đốc tài chính | `ctl` | `submit` · `approve` |
+| Chờ KSNB kiểm tra | Khoản trên N hoặc giao dịch đặc biệt chờ Kiểm soát nội bộ kiểm tra trước | `pre` | `approve` |
+| Chờ Giám đốc nhóm | Chờ Giám đốc nhóm của công ty | `dir` | `approve` |
+| Chờ Chủ tịch | Chờ Chủ tịch duyệt | `chair` | `approve` |
+| Chờ Ngân quỹ chi | Đã duyệt xong, chờ Ngân quỹ chi tiền và ghi số UNC | `pay` | `approve` |
+| Đã ghi sổ | Đã chi / thu và đã ghi vào sổ quỹ | `posted` | `approve` (bước cuối) |
+| Đã hủy | Chứng từ bị hủy; không mở lại được | `cancelled` | `cancel` · `reject` (chứng từ lập sẵn từ đề nghị, bảng lương) |
+
+### 2.2. Đề nghị mở lại / hủy
+
+```mermaid
+stateDiagram-v2
+    state "Chờ Chủ tịch" as wait
+    state "Đồng ý" as ok
+    state "Không đồng ý" as no
+    state "Bị bỏ" as drop
+    [*] --> wait: Gửi đề nghị mở lại hoặc hủy
+    wait --> ok: Chủ tịch đồng ý
+    wait --> no: Chủ tịch không đồng ý
+    wait --> drop: Chứng từ được ghi sổ hoặc gửi lại trước khi trả lời
+    ok --> [*]
+    no --> [*]
+    drop --> [*]
+```
+
+**Ghi chú**
+
+- Gửi được khi chứng từ đang chờ duyệt hoặc đã ghi sổ, và chưa có đề nghị khác đang chờ. Người gửi: người lập, người đã duyệt, người giữ bước hiện tại hoặc Chủ tịch.
+- Chọn một trong hai: mở lại (về Nháp để sửa) hoặc hủy. Phải ghi lý do và nguyên nhân sai (R13).
+- Chủ tịch tự gửi thì thực hiện ngay, không qua Chờ Chủ tịch.
+- Đồng ý: Chủ tịch xác nhận hoặc sửa nguyên nhân, chứng từ về Nháp hoặc Đã hủy ngay (R14).
+- Không đồng ý: chứng từ giữ nguyên trạng thái.
+- Bị bỏ khi chứng từ đang chờ được duyệt tới ghi sổ, hoặc được gửi lại.
+- ⚠ Hiện chứng từ bị trả lại thì đề nghị đang chờ vẫn treo. Chứng từ về Nháp: Chủ tịch đồng ý mở lại sẽ báo lỗi. Chứng từ lập sẵn đã chuyển Đã hủy: Chủ tịch đồng ý mở lại sẽ đưa chứng từ đã hủy về Nháp.
 
 | Trạng thái | Ý nghĩa | Mã |
 |---|---|---|
-| Nháp | Người lập đang soạn, hoặc chứng từ bị trả lại, hoặc đã được mở lại | `draft` |
-| Chờ Kế toán viên tiếp nhận | Chứng từ lập sẵn từ đề nghị / hợp đồng chờ kế toán viên kiểm tra hồ sơ | `ktv` |
-| Chờ KTTH kiểm tra | Chờ KTTH (hoặc kế toán viên lương với bảng lương) kiểm tra hồ sơ | `chk` |
-| Chờ Kế toán trưởng duyệt | Chờ Kế toán trưởng nhóm phụ trách công ty | `ktt` |
-| Chờ CFO duyệt | Chờ Giám đốc tài chính | `ctl` |
-| Chờ KSNB kiểm tra | Khoản trên N hoặc giao dịch đặc biệt chờ Kiểm soát nội bộ kiểm tra trước | `pre` |
-| Chờ Giám đốc nhóm | Chờ Giám đốc nhóm của công ty | `dir` |
-| Chờ Chủ tịch | Chờ Chủ tịch duyệt | `chair` |
-| Chờ Ngân quỹ chi | Đã duyệt xong, chờ Ngân quỹ chi tiền và ghi số UNC | `pay` |
-| Đã ghi sổ | Đã chi / thu và đã ghi vào sổ quỹ | `posted` |
-| Đã hủy | Chứng từ bị hủy; không mở lại được | `cancelled` |
+| Chờ Chủ tịch | Đã gửi loại đề nghị (mở lại / hủy), lý do và nguyên nhân, chờ Chủ tịch | `reopen_requested` = 1 · `reopen_kind` |
+| Đồng ý | Chứng từ về Nháp (mở lại) hoặc Đã hủy (hủy) | `approve_reopen` |
+| Không đồng ý | Chứng từ giữ nguyên, Chủ tịch ghi lý do | `deny_reopen` |
+| Bị bỏ | Đơn hết hiệu lực, không cần trả lời | `reopen_requested` về 0 |
 
 ## 3. Input & Output
 
@@ -127,11 +153,11 @@ Sơ đồ thể hiện tuyến thường gặp của khoản đến N. Trạng t
 |---|---|---|---|---|---|
 | Mã phân hệ | `cashbook` | `partner_payment` | `cash_fund` | `payroll` | `loan` |
 | Dùng cho | Thu, chi trực tiếp trên tài khoản: vay nợ, thu khách hàng, góp vốn, ký quỹ, thuế, BHXH, phí ngân hàng… (11 loại thu, 14 loại chi) | Trả nhà cung cấp, nhà thầu, kể cả tạm ứng / trả trước | Tạm ứng quỹ, tạm ứng nhân viên, tạm ứng lương, chi tiền mặt nhỏ, hoàn ứng, quyết toán, hoàn quỹ về ngân hàng, chuyển nội bộ | Chi lương một kỳ | Mọi thay đổi về khoản vay: hạn mức, hợp đồng / khế ước, gia hạn, lãi suất, tài sản bảo đảm, đối chiếu dư nợ, khai dư nợ đầu kỳ. Không phát sinh tiền |
-| Người lập | Kế toán viên có quyền; KTTH lập thay; Kế toán ngân sách chỉ lập 5 loại liên quan vay; người đối chiếu sao kê lập từ dòng sao kê | Kế toán viên có quyền; KTTH lập thay. Thực tế phần lớn do phần mềm lập từ đề nghị hoặc hợp đồng (R16) | Kế toán viên có quyền; KTTH lập thay | Phần mềm lập từ Bảng lương (TIMORI ONE hoặc phần mềm kế toán). Khi chưa đồng bộ danh mục: Nhân sự có quyền lập tay hoặc nhập Excel | Chỉ Kế toán ngân sách |
+| Người lập | Kế toán viên có quyền; KTTH lập thay; Kế toán ngân sách chỉ lập 5 loại liên quan vay; người đối chiếu sao kê lập từ dòng sao kê | Kế toán viên có quyền; KTTH lập thay. Thực tế phần lớn do phần mềm lập từ đề nghị hoặc hợp đồng (R6) | Kế toán viên có quyền; KTTH lập thay | Phần mềm lập từ Bảng lương (TIMORI ONE hoặc phần mềm kế toán). Khi chưa đồng bộ danh mục: Nhân sự có quyền lập tay hoặc nhập Excel | Chỉ Kế toán ngân sách |
 | Thông tin bắt buộc thêm | Đối tượng với vay, tạm ứng, hoàn ứng (phải là nhân viên). Khoản vay đã duyệt với giải ngân, trả gốc, trả lãi, phí vay; loại phí với phí vay. Hợp đồng với thu tiền khách hàng khi khách đang có hợp đồng bán | Đối tác, nội dung | Tài khoản chi ra / nhận vào theo loại (ví dụ tạm ứng quỹ: ngân hàng → quỹ). Người nhận / nộp với tạm ứng, chi NCC nhỏ, hoàn ứng, quyết toán; công ty với quyết toán | Kỳ lương, nhân viên, công ty hạch toán, lương + phụ cấp, ngày và tài khoản chi trả | Theo loại hồ sơ: mã khoản vay, bên cho vay, ngày đáo hạn, số tiền, kỳ hạn, cách trả gốc; khoản vay đã duyệt với hồ sơ thay đổi |
-| Kiểm tra khi lưu / gửi | Giải ngân không vượt số được duyệt (tính cả chứng từ đang chờ); trả gốc không vượt dư nợ còn lại; trả lãi chỉ khi đã giải ngân; tài khoản cùng công ty vay. Hợp đồng phải đã duyệt ký, cùng công ty, đúng bên ký; thu / hoàn tiền khách hàng chỉ gắn hợp đồng bán. Nhận góp vốn: người góp phải có trong danh sách cổ đông của Hồ sơ pháp lý | – | Hai tài khoản không trùng nhau, đúng loại ngân hàng / quỹ. Quyết toán không vượt dư tạm ứng đã ghi sổ của người đó | Thực lĩnh lớn hơn 0. Nhập Excel: không trùng công ty – kỳ – nhân viên, có dòng lỗi thì không nhập dòng nào | Mã khoản vay không trùng; đáo hạn sau ngày hiệu lực; lãi suất 0–40%/năm; ngày trả lãi 1–31; hạn mức đúng công ty; ngày chốt dư nợ không sau hôm nay và trước mọi giải ngân / trả gốc đã ghi sổ |
+| Kiểm tra khi lưu / gửi | Giải ngân không vượt số được duyệt (tính cả chứng từ đang chờ); trả gốc không vượt dư nợ còn lại; trả lãi chỉ khi đã giải ngân; tài khoản cùng công ty vay. Hợp đồng phải đã duyệt ký, cùng công ty, đúng bên ký; thu / hoàn tiền khách hàng chỉ gắn hợp đồng bán. Nhận góp vốn: người góp phải có trong danh sách cổ đông của Hồ sơ pháp lý | – | Hai tài khoản không trùng nhau, đúng loại ngân hàng / quỹ. Quyết toán không vượt dư tạm ứng đã ghi sổ của người đó | Thực lĩnh lớn hơn 0. Nhập Excel: tối đa 3.000 dòng, tệp tối đa 5 MB; không trùng công ty – kỳ – nhân viên, có dòng lỗi thì không nhập dòng nào | Mã khoản vay không trùng; đáo hạn sau ngày hiệu lực; lãi suất 0–40%/năm; ngày trả lãi 1–31; hạn mức đúng công ty; ngày chốt dư nợ không sau hôm nay và trước mọi giải ngân / trả gốc đã ghi sổ |
 | Tệp gốc bắt buộc | Mọi khoản chi (trừ phí ngân hàng, lập từ sao kê); giải ngân / nhận vay (khế ước); nhận góp vốn (biên bản, nghị quyết). Khoản thu thường không bắt buộc | Luôn bắt buộc; tệp của đề nghị thanh toán hợp đồng được tính | Tạm ứng nhân viên, chi NCC nhỏ, quyết toán. Chuyển tiền giữa tài khoản không bắt buộc | Chỉ bảng lương nhập tay | Luôn bắt buộc |
-| Phải lập từ đề nghị (R16) | Tạm ứng NV (chuyển khoản), Tạm ứng lương (chuyển khoản), Chi khác | Mọi khoản, trừ khoản lập từ hợp đồng | Tạm ứng nhân viên, Tạm ứng lương, Chi tiền mặt NCC nhỏ, Quyết toán tạm ứng | – | – |
+| Phải lập từ đề nghị (R6) | Tạm ứng NV (chuyển khoản), Tạm ứng lương (chuyển khoản), Chi khác | Mọi khoản, trừ khoản lập từ hợp đồng | Tạm ứng nhân viên, Tạm ứng lương, Chi tiền mặt NCC nhỏ, Quyết toán tạm ứng | – | – |
 | Giao dịch đặc biệt tự nhận | Giải ngân, nhận vay cá nhân, nhận góp vốn, cho vay / góp vốn / đầu tư ra ngoài, trả cổ tức | Đối tác là công ty trong Group; lần thanh toán đầu cho nhà cung cấp mới được khai báo theo đề nghị của Quản lý hợp đồng | Chuyển tiền giữa hai pháp nhân | – | – |
 | Ngưỡng | N | N; riêng tạm ứng / trả trước dùng ngưỡng riêng | N | Ngưỡng riêng | Không xét ngưỡng |
 | Tuyến riêng | Giải ngân: KTTH → (KT trưởng nhóm) → CFO → Chủ tịch. Trả nợ: KTTH → (KT trưởng nhóm) → CFO → (Giám đốc nhóm) → Chủ tịch → Ngân quỹ. Trả trước hạn toàn bộ khế ước: thêm KSNB, bỏ Giám đốc nhóm. Tạm ứng lương từ đề nghị: chỉ Ngân quỹ duyệt chi. Lập từ sao kê: xem SAOKE | – | Tạm ứng lương từ đề nghị: chỉ Ngân quỹ duyệt chi | Bước kiểm tra do KTTH hoặc kế toán viên lương | **Khác hẳn các phân hệ còn lại:** không có bước Ngân quỹ, không thêm bước Kế toán trưởng nhóm. Hạn mức, hợp đồng vay, gia hạn, tài sản bảo đảm: KTTH → CFO → KSNB → Chủ tịch. Đổi lãi suất, đối chiếu dư nợ: KTTH → CFO → Chủ tịch. Khai dư nợ đầu kỳ: KTTH → (KT trưởng nhóm) → CFO → Giám đốc nhóm (chưa có thì Chủ tịch) |
@@ -150,69 +176,74 @@ Sơ đồ thể hiện tuyến thường gặp của khoản đến N. Trạng t
 | Lịch sử | Mỗi thao tác, kể cả đính kèm tệp, nhắc duyệt, chọn tài khoản | Trên chứng từ | `doc_events` |
 | Bản ghi lần gửi và nguyên nhân sai | Mỗi lần gửi; mỗi đề nghị mở lại / hủy | Dùng cho đánh giá hiệu quả, điểm lỗi | `perfeng.snapshot()` · `correction_causes` |
 
-## 4. Quy tắc & Edge case
 
-*R là quy tắc luôn phải đúng. E là tình huống đặc biệt và cách phần mềm xử lý. Dấu ⚠ đánh dấu chỗ phần mềm hiện chưa làm đúng. Khi góp ý, vui lòng ghi kèm mã (ví dụ "sửa R5").*
+## 4. Quy tắc & Edge case
 
 **Quy tắc**
 
 - **R1** Người lập không được tự duyệt hoặc tự trả lại chứng từ của mình.
 - **R2** Mỗi người chỉ được duyệt một bước trên cùng một chứng từ.
 - **R3** Chỉ người có quyền ở bước hiện tại, trong phạm vi công ty được giao, mới được duyệt hoặc trả lại.
-- **R4** Chỉ người lập được sửa, xóa và gửi chứng từ, và chỉ khi chứng từ ở trạng thái Nháp.
-- **R5** Tuyến duyệt được lập lại mỗi lần gửi và giữ nguyên cho đến khi chứng từ duyệt xong.
-- **R6** Ngưỡng N áp dụng cho cả khoản thu và khoản chi, theo nhóm công ty của chứng từ.
-- **R7** Chứng từ thuộc diện bắt buộc chứng từ gốc không gửi được khi chưa có tệp, và đang duyệt mà thiếu tệp thì không bước nào duyệt được.
-- **R8** Khoản chi thuộc diện bắt buộc chứng từ gốc phải ghi Người đề nghị.
-- **R9** Ngân quỹ phải ghi số UNC hoặc mã giao dịch ngân hàng khi xác nhận đã chi.
-- **R10** Chứng từ chỉ được ghi sổ khi vẫn hợp lệ và không làm tài khoản bị âm ở ngày chứng từ hay bất kỳ ngày nào sau đó, trừ khi có thấu chi được duyệt đủ số thiếu (QUYAM).
+- **R4** Tuyến duyệt được lập lại mỗi lần gửi và giữ nguyên cho đến khi chứng từ duyệt xong.
+- **R5** Ngưỡng N là mức tiền mà khoản vượt quá phải qua KSNB và Chủ tịch.
+  - Khai báo theo nhóm công ty, mặc định 200 triệu đồng. Áp dụng cho cả khoản thu và khoản chi, theo nhóm công ty của chứng từ.
+  - Lương và tạm ứng / trả trước cho đối tác dùng ngưỡng riêng thay cho N, mặc định 200 triệu đồng.
+- **R6** Các khoản ở dòng "Phải lập từ đề nghị" (bảng Theo loại) phải đi từ Đề nghị tạm ứng / thanh toán hoặc từ hợp đồng. Lập tay thì không gửi được; phần mềm hiện nút mở Đề nghị tạm ứng / thanh toán. ⚠ Hiện hướng dẫn ở Thanh toán lương vẫn ghi "BHXH / thuế khấu trừ khi nộp Nhà nước → lập ở Thanh toán đối tác", trong khi mọi Thanh toán đối tác lập tay đều bị chặn khi gửi.
+- **R7** Chứng từ thuộc diện bắt buộc chứng từ gốc (tệp đính kèm làm căn cứ):
+  - Chưa có tệp thì không gửi được; phần mềm nói rõ cần loại tệp nào.
+  - Đang duyệt mà thiếu tệp thì không bước nào duyệt được.
+- **R8** Khoản chi thuộc diện bắt buộc chứng từ gốc phải ghi Người đề nghị mới gửi được.
+- **R9** Ngân quỹ phải ghi số UNC (ủy nhiệm chi) hoặc mã giao dịch ngân hàng khi xác nhận đã chi. Số UNC dùng để khớp sao kê.
+- **R10** Chứng từ chỉ được ghi sổ khi vẫn hợp lệ và không làm tài khoản bị âm ở ngày chứng từ hay bất kỳ ngày nào sau đó. Bị âm thì phần mềm chặn và cho biết số thiếu, trừ khi có thấu chi được duyệt đủ số thiếu (QUYAM).
 - **R11** Bút toán chỉ được tạo khi ghi sổ; trả lại chứng từ không ảnh hưởng sổ quỹ.
-- **R12** Chứng từ đã gửi chỉ sửa hoặc hủy được qua đề nghị mở lại / hủy có lý do và nguyên nhân, và chỉ Chủ tịch được đồng ý. Chủ tịch tự đề nghị thì thực hiện ngay.
-- **R13** Mở lại xóa bút toán, xóa các dấu duyệt và dấu hậu kiểm, đưa chứng từ về Nháp. Hủy xóa bút toán và không mở lại được.
-- **R14** Chỉ Kiểm soát nội bộ được hậu kiểm, và chỉ với chứng từ đã ghi sổ.
+- **R12** Trả lại, không đồng ý mở lại / hủy phải ghi lý do.
+- **R13** Chứng từ đã gửi chỉ sửa hoặc hủy được qua đề nghị mở lại / hủy (xem 2.2), có lý do và nguyên nhân sai.
+  - Nguyên nhân "Lập trùng" phải có chứng từ cùng loại, cùng đối tượng, cùng số tiền còn hiệu lực.
+  - Nguyên nhân "Do bên ngoài" hoặc "Thay đổi nghiệp vụ" phải ghi bằng chứng.
+- **R14** Mở lại xóa bút toán, xóa các dấu duyệt và dấu hậu kiểm, đưa chứng từ về Nháp. Hủy xóa bút toán và không mở lại được.
 - **R15** Sau khi gửi, tệp đính kèm không xóa được; người lập và người giữ bước hiện tại vẫn bổ sung được cho đến khi ghi sổ.
-- **R16** Các khoản ở dòng "Phải lập từ đề nghị" (bảng Theo loại) phải đi từ Đề nghị tạm ứng / thanh toán hoặc từ hợp đồng; lập tay sẽ không gửi được.
-- **R17** Trả lại, không đồng ý mở lại / hủy phải ghi lý do.
-- **R18** Mọi thao tác trên chứng từ đều được ghi vào lịch sử.
-- **R19** Quản trị hệ thống không xem, không lập, không duyệt chứng từ.
+- **R16** Chứng từ phần mềm lập sẵn đi vào cùng luồng duyệt:
+  - Đề nghị tạm ứng / thanh toán duyệt xong → chứng từ ở Thu Chi, Quỹ TM hoặc Thanh toán đối tác.
+  - Đề nghị thanh toán hợp đồng → chứng từ Thanh toán đối tác. Tiền thu, tiền cọc theo hợp đồng được theo dõi trên hợp đồng.
+  - Bảng lương đã kiểm tra → chứng từ Thanh toán lương; kết quả từng bước được báo lại.
+  - Dòng sao kê ngân hàng → chứng từ Thu Chi (SAOKE).
+- **R17** Phiếu Thu tiền khách hàng ghi sổ xong được tính ngay vào tiền đã thu ở Xuất hóa đơn & thu tiền.
+- **R18** Mỗi chứng từ chờ duyệt được nhắc tối đa 1 lần trong 4 giờ.
+- **R19** Danh sách hiện 200 chứng từ mỗi trang.
 
 **Edge case**
 
 *Khi lập và gửi*
 
-- **E1** Kế toán lập tay một khoản thuộc diện phải lập từ đề nghị → phần mềm chặn khi gửi và hiện nút mở Đề nghị tạm ứng / thanh toán (R16). ⚠ Hiện hướng dẫn ở Thanh toán lương vẫn ghi "BHXH / thuế khấu trừ khi nộp Nhà nước → lập ở Thanh toán đối tác", trong khi mọi Thanh toán đối tác lập tay đều bị chặn khi gửi.
-- **E2** Gửi khi chưa có tệp chứng từ gốc → phần mềm chặn và nói rõ cần loại tệp nào; chứng từ đang duyệt mà thiếu tệp thì nút Duyệt bị ẩn và phần mềm cũng chặn nếu gọi thẳng (R7).
-- **E3** Khoản chi chưa ghi Người đề nghị → phần mềm chặn khi gửi (R8).
-- **E4** Đối tượng chưa có trong danh mục của phần mềm kế toán (khi bật đồng bộ) → phần mềm chặn và gợi ý các tên gần giống.
-- **E5** Công ty đang tạm ngừng kinh doanh → chỉ lập được các khoản bắt buộc (trả gốc, lãi vay, phí ngân hàng, nộp thuế, BHXH, thu hồi công nợ…) và bảng lương; mỗi khoản thêm bước Chủ tịch duyệt.
-- **E6** Hạng mục đã ngừng dùng → không chọn mới được khi Nháp; chứng từ đã gửi không bị ảnh hưởng.
-- **E7** Giải ngân vượt số tiền vay được duyệt, hoặc trả gốc vượt dư nợ còn lại (tính cả chứng từ đang chờ duyệt) → phần mềm chặn và cho biết số còn được giải ngân / dư nợ còn lại.
-- **E8** Thu tiền khách hàng đang có hợp đồng bán còn thực hiện mà không chọn hợp đồng → phần mềm chặn và nêu hợp đồng cần chọn.
-- **E9** Nhập bảng lương từ Excel có dòng lỗi hoặc trùng kỳ lương → phần mềm báo từng dòng và không nhập dòng nào.
+- **E1** Đối tượng chưa có trong danh mục của phần mềm kế toán (khi bật đồng bộ) → phần mềm chặn và gợi ý các tên gần giống.
+- **E2** Công ty đang tạm ngừng kinh doanh → chỉ lập được các khoản bắt buộc (trả gốc, lãi vay, phí ngân hàng, nộp thuế, BHXH, thu hồi công nợ…) và bảng lương; mỗi khoản thêm bước Chủ tịch duyệt.
+- **E3** Hạng mục đã ngừng dùng → không chọn mới được khi Nháp; chứng từ đã gửi không bị ảnh hưởng.
+- **E4** Giải ngân vượt số tiền vay được duyệt, hoặc trả gốc vượt dư nợ còn lại (tính cả chứng từ đang chờ duyệt) → phần mềm chặn và cho biết số còn được giải ngân / dư nợ còn lại.
+- **E5** Thu tiền khách hàng đang có hợp đồng bán còn thực hiện mà không chọn hợp đồng → phần mềm chặn và nêu hợp đồng cần chọn.
+- **E6** Nhập bảng lương từ Excel có dòng lỗi hoặc trùng kỳ lương → phần mềm báo từng dòng và không nhập dòng nào.
 
 *Khi duyệt và ghi sổ*
 
-- **E10** Trả lại mà không ghi lý do → phần mềm chặn (R17).
-- **E11** Chứng từ lập sẵn từ đề nghị chưa có ai chọn tài khoản chi → ở bước của kế toán hoặc Ngân quỹ, người duyệt phải chọn một tài khoản của công ty còn đủ tiền; không tài khoản nào đủ tiền thì phần mềm chặn, chờ tiền về hoặc trả lại.
-- **E12** Hai người cùng bấm duyệt một bước một lúc → chỉ lần bấm đầu có hiệu lực. ⚠ Hiện phần mềm không khóa chứng từ khi duyệt, nên cả hai lần đều được ghi nhận; ở bước cuối, việc ghi sổ, thông báo và các xử lý sau ghi sổ có thể chạy hai lần.
-- **E13** Duyệt khoản có bước Chủ tịch (trên N hoặc đặc biệt) → người duyệt phải nhập lại mật khẩu. ⚠ Hiện chỉ màn hình hỏi mật khẩu; máy chủ không kiểm tra, nên duyệt hàng loạt hoặc gọi thẳng vào phần mềm thì không cần mật khẩu.
-- **E14** Chứng từ có cảnh báo đỏ về hóa đơn / người bán (theo phần mềm kế toán) → người duyệt phải ghi lý do vẫn duyệt, ít nhất 10 ký tự; bước Ngân quỹ chi không áp dụng.
-- **E15** Ghi sổ làm tài khoản bị âm → phần mềm chặn và cho biết số thiếu; muốn chi phải có thấu chi được duyệt (R10, QUYAM).
-- **E16** Đến bước cuối mà chứng từ không còn hợp lệ (ví dụ tài khoản vừa bị khóa) → phần mềm chặn ghi sổ, hướng dẫn trả lại hoặc đề nghị mở lại.
-- **E17** Sau khi gửi, người giữ một bước của tuyến bị khóa tài khoản hoặc rời công ty → tuyến không tự đổi; chứng từ nằm chờ cho đến khi có người mới cùng vai trò, hoặc Chủ tịch mở lại. Chứng từ chưa gửi thì tuyến tự tính lại khi gửi (R5).
-- **E18** Trả lại chứng từ lập sẵn từ đề nghị → chứng từ bị hủy, đề nghị về Bị trả lại để người đề nghị sửa (PAYREQ-R9). Trả lại chứng từ lương lập từ bảng lương → chứng từ bị hủy, HCNS sửa bảng lương và gửi lại.
+- **E7** Chứng từ lập sẵn từ đề nghị chưa có ai chọn tài khoản chi → ở bước của kế toán hoặc Ngân quỹ, người duyệt phải chọn một tài khoản của công ty còn đủ tiền. Không tài khoản nào đủ tiền thì bị chặn, chờ tiền về hoặc trả lại.
+- **E8** Hai người cùng bấm duyệt một bước một lúc → chỉ lần đầu có hiệu lực. ⚠ Hiện cả hai lần đều được ghi nhận; ở bước cuối, ghi sổ và thông báo có thể chạy hai lần.
+- **E9** Khoản có bước Chủ tịch (trên N hoặc đặc biệt) → chứng từ được đánh dấu "Trên ngưỡng N / đặc biệt"; người duyệt phải nhập lại mật khẩu. ⚠ Hiện chỉ màn hình hỏi mật khẩu; duyệt hàng loạt thì không cần mật khẩu.
+- **E10** Chứng từ có cảnh báo đỏ về hóa đơn / người bán (theo phần mềm kế toán) → người duyệt phải ghi lý do vẫn duyệt, ít nhất 10 ký tự. Bước Ngân quỹ chi không áp dụng.
+- **E11** Đến bước cuối mà chứng từ không còn hợp lệ (ví dụ tài khoản vừa bị khóa) → không ghi sổ được; phần mềm hướng dẫn trả lại hoặc đề nghị mở lại.
+- **E12** Sau khi gửi, người giữ một bước bị khóa tài khoản hoặc rời công ty → tuyến không tự đổi; chứng từ nằm chờ đến khi có người mới cùng vai trò, hoặc Chủ tịch mở lại. Chứng từ chưa gửi thì tuyến tự tính lại khi gửi (R4).
+- **E13** Trả lại chứng từ lập sẵn:
+  - Từ đề nghị → chứng từ bị hủy, đề nghị về Bị trả lại để người đề nghị sửa (PAYREQ-R9).
+  - Từ bảng lương → chứng từ bị hủy, HCNS sửa bảng lương và gửi lại.
 
 *Sau khi ghi sổ*
 
-- **E19** Mở lại hoặc hủy chứng từ mà phần mềm kế toán đã lấy về → lần đồng bộ sau, phần mềm kế toán đánh dấu chứng từ "không còn ở trạng thái đã ghi sổ" để kế toán xem xét hủy nháp, hoặc kiểm tra nếu bên kế toán đã ghi sổ.
-- **E20** Mở lại hoặc hủy chứng từ đã khớp sao kê → lần đối chiếu sau tự gỡ khớp, dòng sao kê về Chưa khớp (SAOKE-R11).
-- **E21** Đề nghị mở lại / hủy chọn nguyên nhân "Lập trùng" mà không có chứng từ cùng loại, cùng đối tượng, cùng số tiền còn hiệu lực → phần mềm chặn. Chọn nguyên nhân "Do bên ngoài" hoặc "Thay đổi nghiệp vụ" phải ghi bằng chứng.
-- **E22** Người lập sửa chứng từ đã gửi → phần mềm chặn. ⚠ Hiện thông báo lỗi vẫn ghi "cần Quản trị hệ thống mở lại", trong khi chỉ Chủ tịch được mở lại.
+- **E14** Mở lại hoặc hủy chứng từ mà phần mềm kế toán đã lấy về → lần đồng bộ sau, phần mềm kế toán đánh dấu chứng từ "không còn ở trạng thái đã ghi sổ" để kế toán xem xét hủy nháp, hoặc kiểm tra nếu bên kế toán đã ghi sổ.
+- **E15** Mở lại hoặc hủy chứng từ đã khớp sao kê → lần đối chiếu sau tự bỏ khớp, dòng sao kê về Chưa khớp (xem SAOKE mục 2).
+- **E16** Người lập sửa chứng từ đã gửi → bị chặn. ⚠ Hiện thông báo vẫn ghi "cần Quản trị hệ thống mở lại", trong khi chỉ Chủ tịch được mở lại.
 
 *Danh sách và tệp*
 
-- **E23** Có hơn 1.000 chứng từ đang chờ trong một phân hệ → mục "Chờ tôi duyệt" vẫn phải hiện đủ chứng từ đến lượt người dùng. ⚠ Hiện phần mềm chỉ lấy 1.000 chứng từ cũ nhất của mỗi phân hệ rồi mới lọc theo quyền, nên chứng từ mới hơn có thể không hiện.
-- **E24** Tệp bị đổi đuôi (ví dụ tệp .exe đổi thành .pdf) → phải bị từ chối dựa trên nội dung tệp. ⚠ Hiện phần mềm chỉ kiểm tra đuôi tệp.
+- **E17** Có hơn 1.000 chứng từ đang chờ trong một phân hệ → mục Chờ tôi duyệt vẫn phải hiện đủ chứng từ đến lượt người dùng. ⚠ Hiện chỉ xét 1.000 chứng từ cũ nhất mỗi phân hệ, chứng từ mới hơn có thể không hiện.
+- **E18** Tệp giả dạng (ví dụ tệp .exe đổi đuôi thành .pdf) → phải bị từ chối. ⚠ Hiện chưa phát hiện được.
 
 ## 5. Phân quyền
 
@@ -235,40 +266,44 @@ Mỗi vai trò làm được những việc sau; ngoài vai trò có phạm vi t
 | Người khác trong tuyến | Chỉ xem chứng từ đang hiện trên Theo dõi luồng duyệt | – |
 | Quản trị hệ thống, Nhân viên, tài khoản chỉ dùng hợp đồng | Không xem được chứng từ | `admin` · `employee` · `contract_mgr` |
 
-## 6. Thuật ngữ
+## 6. Trang chức năng
 
-| Thuật ngữ | Nghĩa | Mã |
-|---|---|---|
-| Chặn | Phần mềm không cho thực hiện tiếp và hiện rõ lý do | API trả lỗi 4xx kèm lý do; không chỉ ẩn nút |
-| Ngưỡng N | Mức tiền mà khoản vượt quá phải qua KSNB và Chủ tịch; khai báo theo nhóm công ty | `threshold_n` · `APPROVAL_THRESHOLD` |
-| Ngưỡng riêng | Ngưỡng thay cho N với lương và tạm ứng / trả trước đối tác | `PAYROLL_ADVANCE_THRESHOLD` |
-| Tuyến duyệt | Các bước duyệt mà một chứng từ phải đi qua, lập khi gửi | `route` |
-| Giao dịch đặc biệt | Khoản luôn qua KSNB và Chủ tịch, không qua Giám đốc nhóm, bất kể số tiền | `special()` |
-| KTV | Kế toán viên của công ty | `staff` |
-| KTTH | Kế toán phụ trách công ty | `chief_accountant` |
-| CFO | Giám đốc tài chính | `cfo` |
-| KSNB | Kiểm soát nội bộ | `auditor` |
-| Lập thay | KTTH tự lập hoặc nhận xử lý thay chứng từ của kế toán viên vắng | `is_proxy()` · `takeover` |
-| UNC | Ủy nhiệm chi – lệnh chuyển tiền trên ngân hàng; số UNC dùng để khớp sao kê | `doc_no` |
-| Ghi sổ | Ghi chứng từ vào sổ quỹ; từ đó số dư tài khoản thay đổi | `posted` · `ledger_entries` |
-| Hậu kiểm | KSNB kiểm tra lại chứng từ đã ghi sổ | `audited_at` |
-| Mở lại | Đưa chứng từ đã gửi hoặc đã ghi sổ về Nháp để sửa, có Chủ tịch đồng ý | `reopen` |
-| Chứng từ gốc | Tệp đính kèm làm căn cứ: giấy đề nghị, hóa đơn, hợp đồng, bảng kê, chứng từ ngân hàng | `doc_files` |
-| Dư tạm ứng | Số tiền tạm ứng một người còn nợ công ty | `outstanding_advance()` |
-
-## 7. Chức năng liên quan
-
-| Chức năng | Liên quan thế nào |
+| Trang | Chức năng |
 |---|---|
-| Đề nghị tạm ứng / thanh toán | Khi đề nghị duyệt xong, phần mềm lập sẵn chứng từ ở Thu Chi, Quỹ TM hoặc Thanh toán đối tác. Kế toán trả lại chứng từ thì đề nghị về Bị trả lại |
-| Quản lý hợp đồng | Đề nghị thanh toán hợp đồng thành chứng từ Thanh toán đối tác; tiền thu, tiền cọc theo hợp đồng được theo dõi trên hợp đồng |
-| Bảng lương | Bảng lương đã kiểm tra thành chứng từ Thanh toán lương; kết quả từng bước được báo lại |
-| Khoản vay | Hồ sơ vay duyệt xong tạo hoặc cập nhật khoản vay; chứng từ giải ngân, trả nợ cập nhật dư nợ |
-| Đối chiếu sao kê ngân hàng | Lập chứng từ Thu Chi từ dòng sao kê; khớp chứng từ đã ghi sổ với sao kê |
-| Thấu chi & xóa quỹ âm | Cho phép ghi sổ khi tài khoản thiếu tiền nếu thấu chi được duyệt |
-| Tạm ngừng kinh doanh | Giới hạn loại chứng từ được lập và thêm bước Chủ tịch |
-| Hồ sơ pháp lý công ty | Cung cấp danh sách cổ đông để kiểm tra phiếu Nhận góp vốn |
-| Xuất hóa đơn & thu tiền | Phiếu Thu tiền khách hàng ghi sổ được tính ngay vào tiền đã thu |
-| Phần mềm kế toán | Cung cấp danh mục đối tượng, nhân viên và cảnh báo hóa đơn / người bán. Lấy chứng từ đã ghi sổ về lập phiếu kế toán; báo lại khi chứng từ bị mở lại hoặc hủy |
-| Đánh giá hiệu quả & dấu hiệu né lỗi | Nhận bản ghi mỗi lần gửi và nguyên nhân mỗi lần mở lại / hủy để tính điểm lỗi |
-| Việc chờ tôi duyệt, Theo dõi luồng duyệt | Hiện chứng từ đang chờ từng người, ai đang giữ bước, chờ bao lâu, và cho nhắc duyệt |
+| **Nghiệp vụ** | |
+| ├ Thu Chi & Vay nợ | Lập, sửa, gửi, duyệt, trả lại, đề nghị mở lại / hủy |
+| ├ Thanh toán đối tác | Lập, sửa, gửi, duyệt, trả lại, đề nghị mở lại / hủy |
+| ├ Quỹ TM & tạm ứng | Lập, sửa, gửi, duyệt, trả lại, đề nghị mở lại / hủy |
+| ├ Thanh toán lương | Lập, nhập Excel, duyệt, trả lại, xem |
+| ├ Mỗi phân hệ trên › tab Đề nghị mở lại | Đồng ý, không đồng ý mở lại / hủy |
+| ├ Mỗi phân hệ trên › tab Chờ hậu kiểm | Hậu kiểm |
+| └ Chứng từ chờ tôi xử lý | Duyệt, trả lại, chi và ghi số UNC |
+
+## 7. Tài khoản kiểm thử
+
+Mỗi người tham gia luồng cần một tài khoản có vai trò dưới đây. Tài khoản test và mật khẩu chung: [TAI-KHOAN-TEST.md](../TAI-KHOAN-TEST.md).
+
+| Người trong luồng | Vai trò cần có | Điều kiện thêm | Tài khoản test |
+|---|---|---|---|
+| Người lập chứng từ | Kế toán viên | Được giao công ty VHS; có quyền lập ở phân hệ cần thử (Thu Chi & Vay nợ, Thanh toán đối tác, Quỹ TM & tạm ứng, Thanh toán lương) | test.ketoan |
+| KTTH kiểm tra, lập thay, tiếp nhận thay | KTTH – Phụ trách kế toán | Được giao công ty VHS | test.ktth |
+| Kế toán trưởng nhóm | Kế toán trưởng nhóm | Được giao công ty VHS | test.kttruong |
+| CFO | Giám đốc tài chính (CFO) | Duyệt ở mọi công ty | test.cfo |
+| KSNB kiểm tra trước, hậu kiểm | Kiểm soát nội bộ | – | test.ksnb |
+| Giám đốc nhóm | Giám đốc khối | Được giao công ty VHS | test.giamdoc |
+| Chủ tịch (khoản trên N, giao dịch đặc biệt, quyết định mở lại / hủy) | Chủ tịch | Màn hình hỏi lại mật khẩu khi duyệt khoản trên N | test.chutich |
+| Ngân quỹ chi, ghi số UNC | Ngân quỹ – Thanh toán | – | test.nganquy |
+| Người lập chứng từ vay, Hồ sơ vay | Kế toán ngân sách – vay vốn | Được giao công ty VHS | test.ktngansach |
+| Người chỉ xem Thanh toán lương | Nhân viên HCNS | Được giao công ty VHS | test.hcns |
+| Kế toán kiểm tra chứng từ nháp ở phần mềm Kế toán | Kế toán viên ở phần mềm Kế toán | Công ty VHS | test.ketoan |
+| Người không được xem chứng từ | Quản trị hệ thống, Nhân viên | – | test.it, test.nhanvien |
+| Người lập ở công ty thiếu Kế toán trưởng nhóm hoặc Giám đốc nhóm (tuyến rút gọn) | Kế toán viên, KTTH | Công ty không có Kế toán trưởng nhóm, hoặc không có Giám đốc nhóm | test.ketoan.mpn (lập), test.ktth.mpn (KTTH) – công ty MPN không có Kế toán trưởng nhóm và chưa giao Giám đốc |
+
+**Kịch bản thử nhanh:**
+
+1. **Chuẩn bị:** nhóm GROUP VHS chưa khai ngưỡng N nên dùng mức mặc định 200 triệu đồng (xem ở Hệ thống › Dữ liệu khai báo › tab Nhóm công ty). Tài khoản VP-VHS-358 hiện chỉ còn khoảng 1,7 triệu đồng, nên khoản chi thử phải nhỏ hơn số dư này, nếu không Ngân quỹ sẽ bị chặn (xem tài liệu Thấu chi & xóa quỹ âm). Chuẩn bị một tệp PDF bất kỳ làm chứng từ gốc.
+2. **Dưới N:** đăng nhập test.ketoan → Nghiệp vụ › Thu Chi & Vay nợ → lập chứng từ loại "Nộp thuế, phí, lệ phí", tài khoản VP-VHS-358, 500.000 đồng, ghi Người đề nghị, đính kèm tệp PDF → Gửi duyệt. Mong đợi: Chờ KTTH kiểm tra, tuyến hiện KTTH → Kế toán trưởng nhóm → CFO → Giám đốc nhóm → Ngân quỹ. Thử gửi khi chưa đính kèm tệp → bị chặn.
+3. Lần lượt test.ktth, test.kttruong, test.cfo, test.giamdoc vào Nghiệp vụ › Chứng từ chờ tôi xử lý → Duyệt (thử test.ktth bấm Trả lại mà không ghi lý do → bị chặn). Sau đó test.nganquy ghi một số UNC bất kỳ → xác nhận đã chi. Mong đợi: Đã ghi sổ, số dư VP-VHS-358 giảm 500.000 đồng, test.ketoan nhận thông báo; test.ksnb thấy chứng từ ở tab Chờ hậu kiểm và bấm Đã hậu kiểm được.
+4. **Trên N:** test.ketoan lập chứng từ loại "Thu khác", tài khoản VP-VHS-358, 250.000.000 đồng → Gửi duyệt. Mong đợi: nhãn "Trên ngưỡng N / đặc biệt", tuyến KTTH → Kế toán trưởng nhóm → CFO → KSNB → Giám đốc nhóm → Chủ tịch, không có bước Ngân quỹ.
+5. Lần lượt test.ktth, test.kttruong, test.cfo, test.ksnb, test.giamdoc, test.chutich duyệt; test.chutich nhập lại mật khẩu `Test@2026` khi được hỏi. Mong đợi: Đã ghi sổ ngay sau bước Chủ tịch.
+6. **Hủy:** test.ketoan mở khoản thu ở bước 4 → Đề nghị hủy, ghi lý do và nguyên nhân → test.chutich vào Thu Chi & Vay nợ › tab Đề nghị mở lại → đồng ý hủy. Mong đợi: Đã hủy, bút toán bị xóa, số dư tài khoản trở lại như trước bước 4.

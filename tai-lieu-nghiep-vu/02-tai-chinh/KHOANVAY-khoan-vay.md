@@ -1,12 +1,8 @@
 # Khoản vay `KHOANVAY`
 
-> **Loại tài liệu:** Mô tả chức năng đang chạy · **Căn cứ:** Quy định Chủ tịch các ngày 19/11, 20/11, 25/11, 28/11, 30/11 và 10/12/2026; mã nguồn `Timori-Quan-tri-tai-chinh/app/modules/loan.py`, `Timori-Quan-tri-tai-chinh/app/services/loans.py`, `Timori-ke-toan-app/loans.mjs` · **Cập nhật:** 21/12/2026
->
-> **Ký hiệu sơ đồ:** `["…"]` một bước công việc · `{"…"}` bước duyệt · khung = các bước thực hiện ở chức năng khác.
+> **Căn cứ:** Quy định Chủ tịch các ngày 19/11, 20/11, 25/11, 28/11, 30/11 và 10/12/2026; mã nguồn `Timori-Quan-tri-tai-chinh/app/modules/loan.py`, `Timori-Quan-tri-tai-chinh/app/services/loans.py`, `Timori-ke-toan-app/loans.mjs` · **Cập nhật:** 22/12/2026
 
 **Mô tả:** Kế toán ngân sách quản lý toàn bộ khoản vay và hạn mức tín dụng của các công ty trong Group. Mọi thay đổi về khoản vay (hạn mức mới, hợp đồng vay hoặc khế ước mới, gia hạn, đổi lãi suất, tài sản bảo đảm, đối chiếu dư nợ, khai dư nợ đầu kỳ) đều phải lập hồ sơ vay và được duyệt; khi duyệt xong, phần mềm tự ghi vào sổ khoản vay. Từ sổ này và các chứng từ giải ngân, trả nợ đã ghi sổ, phần mềm tính dư nợ, lập lịch trả gốc lãi, nhắc lập lệnh trả nợ và cảnh báo đến hạn. Phần mềm kế toán lấy danh sách khế ước để theo dõi từng khế ước trên tài khoản 3411 và đối chiếu dư nợ hằng tháng.
-
-**Yêu cầu kỹ thuật:** Nhắc lệnh trả nợ chạy mỗi sáng sau 6 giờ. Lãi trên lịch trả nợ là số dự kiến, tính theo dư nợ thực tế từng ngày × lãi suất / 365. Chưa có số liệu về khối lượng khoản vay.
 
 ---
 
@@ -16,7 +12,7 @@
 flowchart TD
     A["Kế toán ngân sách lập hồ sơ vay, gửi"] --> B{"Duyệt theo tuyến"}
     B -- "Trả lại" --> A
-    B -- "Duyệt xong" --> C["Khoản vay có trong sổ khoản vay"]
+    B -- "Duyệt" --> C["Khoản vay có trong sổ khoản vay"]
     subgraph CT["Chứng từ thu chi"]
         D["Kế toán ngân sách lập chứng từ giải ngân, trả gốc, trả lãi"] --> E{"Duyệt theo tuyến chứng từ"}
     end
@@ -29,27 +25,20 @@ flowchart TD
     C --> H
 ```
 
-Kế toán ngân sách lập hồ sơ vay cho mỗi thay đổi về khoản vay và gửi đi duyệt theo tuyến (bảng dưới). Khi Chủ tịch (hoặc Giám đốc khối, với hồ sơ khai dư nợ đầu kỳ) duyệt bước cuối, phần mềm tự cập nhật sổ khoản vay. Hồ sơ vay không làm phát sinh tiền: tiền giải ngân, trả gốc, trả lãi đi qua chứng từ ở Thu Chi & Vay nợ, có chọn khoản vay (luồng duyệt mô tả ở tài liệu Chứng từ thu chi). Đến kỳ trả nợ, phần mềm nhắc Kế toán ngân sách lập lệnh trả. Hằng tháng, Kế toán ngân sách lập hồ sơ Đối chiếu dư nợ theo xác nhận của ngân hàng.
+**Các trường hợp**
 
-Ở phía phần mềm kế toán, mỗi khi đồng bộ chứng từ, danh sách khế ước được lấy từ TIMORI ONE và mỗi chứng từ vay được gắn với khế ước của nó. Kế toán trưởng xử lý dư nợ đầu kỳ của khoản vay có từ trước và theo dõi dư nợ từng khế ước.
-
-**Tuyến duyệt hồ sơ vay**
-
-Tuyến duyệt phụ thuộc vào loại hồ sơ:
-
-| Loại hồ sơ | Các bước duyệt | Mã |
+| Trường hợp | Các bước duyệt | Mã |
 |---|---|---|
 | Hạn mức tín dụng, Hợp đồng vay / khế ước, Gia hạn / cơ cấu nợ, Tài sản bảo đảm / bảo lãnh | KTTH kiểm tra → CFO → Kiểm soát nội bộ → Chủ tịch | `chk → ctl → pre → chair` |
 | Điều chỉnh lãi suất, Đối chiếu dư nợ | KTTH kiểm tra → CFO → Chủ tịch | `chk → ctl → chair` |
 | Khai dư nợ đầu kỳ | KTTH kiểm tra → Kế toán trưởng nhóm → CFO → Giám đốc khối | `chk → ktt → ctl → dir` |
-
-- Hồ sơ khai dư nợ đầu kỳ: công ty chưa có Kế toán trưởng nhóm thì bỏ bước đó; chưa có Giám đốc khối thì Chủ tịch duyệt cuối.
-- Các loại hồ sơ khác không có bước Kế toán trưởng nhóm.
-- Công ty đang tạm ngừng kinh doanh: hồ sơ luôn qua Chủ tịch duyệt.
+| Khai dư nợ đầu kỳ, công ty chưa có Kế toán trưởng nhóm | Bỏ bước Kế toán trưởng nhóm | `ktt` |
+| Khai dư nợ đầu kỳ, công ty chưa có Giám đốc khối | Chủ tịch duyệt cuối thay Giám đốc khối | `dir → chair` |
+| Công ty đang tạm ngừng kinh doanh | Thêm bước Chủ tịch nếu tuyến chưa có | `chair` |
 
 ## 2. Sơ đồ trạng thái
 
-**Hồ sơ vay**
+### 2.1. Hồ sơ vay
 
 ```mermaid
 stateDiagram-v2
@@ -73,21 +62,42 @@ stateDiagram-v2
     posted --> [*]
 ```
 
-Sơ đồ thể hiện tuyến dài nhất của loại hồ sơ thông thường. Hồ sơ khai dư nợ đầu kỳ có thêm bước Chờ Kế toán trưởng nhóm (`ktt`) sau KTTH và kết thúc ở Chờ Giám đốc khối (`dir`). Ở mọi bước đang chờ, người duyệt có thể trả lại; hồ sơ về Nháp để người lập sửa. Mở lại hoặc hủy hồ sơ đã duyệt phải có đề nghị và được Chủ tịch duyệt; khi đó phần mềm gỡ thay đổi mà hồ sơ đã ghi vào sổ khoản vay.
+**Ghi chú**
 
-| Trạng thái | Ý nghĩa | Mã |
-|---|---|---|
-| Nháp | Kế toán ngân sách đang soạn, hoặc hồ sơ bị trả lại | `draft` |
-| Chờ KTTH kiểm tra | KTTH của công ty vay kiểm tra hồ sơ | `chk` |
-| Chờ Kế toán trưởng nhóm | Chỉ có ở hồ sơ khai dư nợ đầu kỳ | `ktt` |
-| Chờ CFO duyệt | | `ctl` |
-| Chờ Kiểm soát nội bộ | Kiểm soát nội bộ kiểm tra trước khi trình Chủ tịch | `pre` |
-| Chờ Giám đốc khối | Bước cuối của hồ sơ khai dư nợ đầu kỳ | `dir` |
-| Chờ Chủ tịch | Bước cuối của các hồ sơ còn lại | `chair` |
-| Đã duyệt | Đã duyệt xong, sổ khoản vay đã được cập nhật | `posted` |
-| Đã hủy | Hồ sơ bị hủy theo duyệt của Chủ tịch | `cancelled` |
+- Sơ đồ vẽ tuyến dài nhất của loại hồ sơ thông thường. Khai dư nợ đầu kỳ có thêm Chờ Kế toán trưởng nhóm sau KTTH và kết thúc ở Chờ Giám đốc khối.
+- Ở mọi bước đang chờ, người duyệt trả lại được; hồ sơ về Nháp để người lập sửa.
+- Mở lại, hủy (cả hồ sơ đang chờ lẫn đã duyệt) đi qua đề nghị mở lại / hủy, Chủ tịch quyết định, giống chứng từ thu chi (CHUNGTU, mục 2.2).
+- Mở lại hoặc hủy hồ sơ đã duyệt thì phần mềm gỡ thay đổi hồ sơ đã ghi vào sổ khoản vay (bảng Theo loại).
 
-**Khoản vay trong sổ** – tình trạng do phần mềm tự xác định từ chứng từ, không ai chọn tay:
+| Trạng thái | Ý nghĩa | Mã | Mã thao tác dẫn tới |
+|---|---|---|---|
+| Nháp | Kế toán ngân sách đang soạn, hoặc hồ sơ bị trả lại | `draft` | `create` · `reject` · `reopen` |
+| Chờ KTTH kiểm tra | KTTH của công ty vay kiểm tra hồ sơ | `chk` | `submit` |
+| Chờ Kế toán trưởng nhóm | Chỉ có ở hồ sơ khai dư nợ đầu kỳ | `ktt` | `approve` |
+| Chờ CFO duyệt | Chờ Giám đốc tài chính duyệt | `ctl` | `approve` |
+| Chờ Kiểm soát nội bộ | Kiểm soát nội bộ kiểm tra trước khi trình Chủ tịch | `pre` | `approve` |
+| Chờ Giám đốc khối | Bước cuối của hồ sơ khai dư nợ đầu kỳ | `dir` | `approve` |
+| Chờ Chủ tịch | Bước cuối của các hồ sơ còn lại | `chair` | `approve` |
+| Đã duyệt | Đã duyệt xong, sổ khoản vay đã được cập nhật | `posted` | `approve` (bước cuối) · `apply_dossier()` |
+| Đã hủy | Hồ sơ bị hủy theo duyệt của Chủ tịch | `cancelled` | `cancel` |
+
+### 2.2. Khoản vay trong sổ
+
+```mermaid
+stateDiagram-v2
+    state "Chờ giải ngân" as wait
+    state "Đang vay" as active
+    state "Đã tất toán" as closed
+    [*] --> wait: Hồ sơ vay được duyệt
+    wait --> active: Giải ngân ghi sổ hoặc khai dư nợ đầu kỳ
+    active --> closed: Dư nợ về 0
+    closed --> [*]
+```
+
+**Ghi chú**
+
+- Tình trạng do phần mềm tự xác định từ chứng từ, không ai chọn tay.
+- Hạn mức tín dụng là tổng số tiền ngân hàng cho phép vay; mỗi lần nhận nợ là một khế ước thuộc hạn mức. Hạn mức không có vòng tình trạng trên.
 
 | Tình trạng | Ý nghĩa | Mã |
 |---|---|---|
@@ -169,52 +179,49 @@ Sơ đồ thể hiện tuyến dài nhất của loại hồ sơ thông thườn
 
 ## 4. Quy tắc & Edge case
 
-*R là quy tắc luôn phải đúng. E là tình huống đặc biệt và cách phần mềm xử lý. Dấu ⚠ đánh dấu chỗ phần mềm hiện chưa làm đúng. Khi góp ý, vui lòng ghi kèm mã (ví dụ "sửa R5").*
-
 **Quy tắc**
 
-- **R1** Chỉ Kế toán ngân sách được lập hồ sơ vay.
-- **R2** Sổ khoản vay chỉ được ghi khi hồ sơ vay được duyệt bước cuối; dư nợ không nhập tay.
-- **R3** Dư nợ bằng dư nợ đầu kỳ cộng giải ngân đã ghi sổ trừ trả gốc đã ghi sổ.
-- **R4** Hồ sơ vay không làm phát sinh tiền; tiền vay, trả nợ phải qua chứng từ ở Thu Chi & Vay nợ có chọn khoản vay.
-- **R5** Người lập không được tự duyệt hoặc tự trả lại hồ sơ của mình; trả lại phải ghi lý do.
-- **R6** Mã khoản vay, hạn mức là duy nhất. Khế ước mới dùng lại mã của hợp đồng đã có được ghi thành mã/số khế ước (chưa có số khế ước thì mã/HS số hồ sơ).
-- **R7** Không khai dư nợ đầu kỳ cho ngày đã có giải ngân hoặc trả gốc ghi sổ; số tiền nhận trước ngày chốt không được lập chứng từ giải ngân.
-- **R8** Mở lại hoặc hủy hồ sơ đã duyệt phải có đề nghị ghi lý do và được Chủ tịch duyệt. Hồ sơ tạo khoản vay chỉ mở lại được khi khoản vay chưa có chứng từ hay hồ sơ nào khác dùng tới.
-- **R9** Mỗi lần trả gốc chỉ thanh toán một kỳ, theo thứ tự. Trả sớm trong vòng 10 ngày trước kỳ vẫn tính cho kỳ đó.
-- **R10** Lãi mỗi kỳ là số dự kiến, tính trên dư nợ thực tế từng ngày; Kế toán ngân sách lập lệnh trả lãi theo số ngân hàng báo.
-- **R11** Với cách trả gốc đều, nếu có khai gốc mỗi kỳ theo khế ước thì dùng số đó; không có thì chia đều dư nợ còn lại cho số kỳ còn lại.
-- **R12** Khoản vay dài hạn: phần gốc đến hạn trong 12 tháng tới (kể cả kỳ quá hạn chưa trả) là nợ dài hạn đến hạn trả.
-- **R13** Mỗi kỳ trả nợ chỉ được nhắc một lần cho mỗi loại (sắp đến hạn, quá hạn).
-- **R14** Chỉ Chủ tịch được gộp các tên bên cho vay bị ghi lệch về một tên; mỗi hồ sơ bị đổi tên được ghi lịch sử.
-- **R15** Ở phần mềm kế toán, dư nợ đầu kỳ không tự ghi sổ. Kế toán trưởng chỉ xác nhận "đã có trong sổ" khi số dư TK 3411 chưa gắn khế ước của ngân hàng đó tại ngày chốt đủ để chứa dư nợ đầu kỳ; nếu không thì lập chứng từ số dư đầu kỳ nháp.
+- **R1** Sổ khoản vay chỉ được ghi khi hồ sơ vay được duyệt bước cuối; dư nợ không nhập tay.
+- **R2** Hồ sơ vay không làm phát sinh tiền. Tiền vay, trả nợ phải qua chứng từ ở Thu Chi & Vay nợ có chọn khoản vay; luồng duyệt và các kiểm tra (giải ngân không vượt số tiền vay, trả gốc không vượt dư nợ) ở CHUNGTU.
+- **R3** Người lập không được tự duyệt hoặc tự trả lại hồ sơ của mình; trả lại phải ghi lý do.
+- **R4** Mã khoản vay, hạn mức là duy nhất; trùng thì phần mềm báo mã đã tồn tại. Khế ước nhận nợ (một lần nhận tiền vay cụ thể theo hợp đồng tín dụng hoặc hạn mức) mới dùng lại mã của hợp đồng đã có thì được ghi thành mã/số khế ước (chưa có số khế ước thì mã/HS số hồ sơ).
+- **R5** Dư nợ đầu kỳ là dư nợ gốc tại ngày chốt của khoản vay có trước khi dùng phần mềm. Không khai cho ngày đã có giải ngân hoặc trả gốc ghi sổ; số tiền nhận trước ngày chốt không được lập chứng từ giải ngân.
+- **R6** Mỗi lần trả gốc chỉ thanh toán một kỳ, theo thứ tự. Lệnh trả nợ là chứng từ Trả nợ gốc vay hoặc Trả lãi vay ở Thu Chi & Vay nợ.
+  - Trả sớm trong vòng 10 ngày trước kỳ vẫn tính cho kỳ đó.
+  - Trả trễ: ví dụ trả kỳ tháng 9 vào cuối tháng 11 thì chỉ tính cho kỳ tháng 9; kỳ tháng 10, 11 vẫn còn phải trả.
+- **R7** Lãi mỗi kỳ là số dự kiến, bằng dư nợ thực tế từng ngày × lãi suất / 365. Kế toán ngân sách lập lệnh trả lãi theo số ngân hàng báo.
+- **R8** Với cách trả gốc đều: có khai gốc mỗi kỳ (số gốc trả mỗi kỳ theo lịch ngân hàng) thì dùng số đó; không có thì chia đều dư nợ còn lại cho số kỳ còn lại.
+- **R9** Khoản vay dài hạn: phần gốc đến hạn trong 12 tháng tới (kể cả kỳ quá hạn chưa trả) là nợ dài hạn đến hạn trả.
+- **R10** Nhắc lệnh trả nợ chạy mỗi sáng sau 6 giờ. Mỗi kỳ chỉ nhắc một lần cho mỗi loại (sắp đến hạn, quá hạn).
+- **R11** Ở phần mềm kế toán:
+  - Mỗi lần đồng bộ, danh sách khế ước được lấy từ TIMORI ONE và mỗi chứng từ vay được gắn với khế ước của nó trên TK 3411 (tài khoản vay ngân hàng).
+  - Dư nợ đầu kỳ không tự ghi sổ. Kế toán trưởng chỉ xác nhận "đã có trong sổ" khi số dư TK 3411 chưa gắn khế ước của ngân hàng đó tại ngày chốt đủ chứa dư nợ đầu kỳ; nếu không thì lập chứng từ số dư đầu kỳ nháp.
+- **R12** Kết quả dùng ở chức năng khác:
+  - Kế hoạch nguồn tháng lấy các kỳ trả gốc, lãi phải trả để lập nhu cầu tiền của tháng.
+  - Kế hoạch trả nợ tháng ghi rõ công ty đang tạm ngừng kinh doanh.
 
 **Edge case**
 
 *Hồ sơ vay*
 
-- **E1** Khai Hợp đồng vay mà mã đã có trong sổ và trùng cả số khế ước → phần mềm báo mã đã tồn tại (R6).
-- **E2** Chọn hạn mức của công ty khác cho khế ước → phần mềm chặn.
-- **E3** Hồ sơ đổi lãi suất có ngày áp dụng → lãi từ ngày áp dụng trở đi tính theo lãi suất mới. ⚠ Hiện phần mềm thay lãi suất ngay khi duyệt và tính lại lãi mọi kỳ chưa trả theo lãi suất mới, không dùng ngày áp dụng.
-- **E4** Gia hạn với ngày đáo hạn mới sớm hơn ngày đáo hạn cũ → phải chặn hoặc cảnh báo. ⚠ Hiện phần mềm không kiểm tra.
-- **E5** Hai hồ sơ đổi lãi suất lần lượt được duyệt, sau đó mở lại hồ sơ thứ nhất → lãi suất phải giữ theo hồ sơ thứ hai. ⚠ Hiện phần mềm khôi phục lãi suất trước hồ sơ thứ nhất, làm mất thay đổi của hồ sơ thứ hai.
-- **E6** Hồ sơ đối chiếu dư nợ đang chờ duyệt → người duyệt thấy ngay dư nợ trên sổ, dư nợ ngân hàng và chênh lệch.
-- **E7** Kế toán ngân sách, KTTH, Kế toán trưởng nhóm, CFO, Chủ tịch sửa gốc mỗi kỳ hoặc gắn dự án cho khoản vay đã có → thay đổi được ghi vào lịch sử hồ sơ gốc. ⚠ Hiện gốc mỗi kỳ được sửa thẳng, không qua hồ sơ có tuyến duyệt như các thay đổi khác (R2).
+- **E1** Hồ sơ đổi lãi suất có ngày áp dụng → lãi từ ngày áp dụng trở đi tính theo lãi suất mới. ⚠ Hiện thay lãi suất ngay khi duyệt và tính lại lãi mọi kỳ chưa trả, không dùng ngày áp dụng.
+- **E2** Gia hạn với ngày đáo hạn mới sớm hơn ngày đáo hạn cũ → phải chặn hoặc cảnh báo. ⚠ Hiện không kiểm tra.
+- **E3** Hai hồ sơ đổi lãi suất lần lượt được duyệt, sau đó mở lại hồ sơ thứ nhất → lãi suất phải giữ theo hồ sơ thứ hai. ⚠ Hiện khôi phục lãi suất trước hồ sơ thứ nhất, mất thay đổi của hồ sơ thứ hai.
+- **E4** Sửa gốc mỗi kỳ hoặc gắn dự án cho khoản vay đã có → thay đổi được ghi vào lịch sử hồ sơ gốc. ⚠ Hiện gốc mỗi kỳ được sửa thẳng, không qua hồ sơ có tuyến duyệt như các thay đổi khác (R1).
 
 *Lịch trả nợ và nhắc*
 
-- **E8** Cách trả gốc "Theo lịch của ngân hàng" → lịch phải theo lịch ngân hàng. ⚠ Hiện phần mềm chưa có chỗ nhập lịch ngân hàng: coi như trả gốc một lần khi đáo hạn, không dùng gốc mỗi kỳ, chỉ đánh dấu "ước tính".
-- **E9** Trả trễ kỳ tháng 9 vào cuối tháng 11 → chỉ tính trả cho kỳ tháng 9; kỳ tháng 10, 11 vẫn còn phải trả (R9).
-- **E10** Chưa có chứng từ trả lãi nào trên phần mềm → coi lãi đã trả đến kỳ liền trước kỳ trả gốc gần nhất.
-- **E11** Kỳ trả nợ đã có lệnh đang duyệt mà quá hạn → báo quá hạn kèm số lệnh; lệnh đã duyệt chờ chi thì báo thêm Ngân quỹ.
-- **E12** Tổng các khoản đến kỳ của một công ty lớn hơn số dư tiền hiện có → phần mềm ghi rõ số còn thiếu trong lời nhắc và kế hoạch trả nợ tháng.
-- **E13** Lệnh trả nợ được nhận là của một kỳ khi ngày lệnh cách ngày kỳ không quá 20 ngày. ⚠ Hiện với khoản vay trả hằng tháng, một lệnh trễ có thể được nhận cho kỳ liền sau, làm kỳ trước hiện như chưa lập lệnh.
+- **E5** Cách trả gốc "Theo lịch của ngân hàng" → lịch phải theo lịch ngân hàng. ⚠ Hiện chưa có chỗ nhập lịch ngân hàng: coi như trả gốc một lần khi đáo hạn, không dùng gốc mỗi kỳ, chỉ đánh dấu "ước tính".
+- **E6** Chưa có chứng từ trả lãi nào trên phần mềm → coi lãi đã trả đến kỳ liền trước kỳ trả gốc gần nhất.
+- **E7** Kỳ trả nợ đã có lệnh đang duyệt mà quá hạn → báo quá hạn kèm số lệnh; lệnh đã duyệt chờ chi thì báo thêm Ngân quỹ.
+- **E8** Tổng các khoản đến kỳ của một công ty lớn hơn số dư tiền hiện có → lời nhắc và kế hoạch trả nợ tháng ghi rõ số còn thiếu.
+- **E9** Lệnh trả nợ được nhận là của một kỳ khi ngày lệnh cách ngày kỳ không quá 20 ngày. ⚠ Hiện với khoản vay trả hằng tháng, một lệnh trễ có thể được nhận cho kỳ liền sau, làm kỳ trước hiện như chưa lập lệnh.
 
 *Phần mềm kế toán*
 
-- **E14** Ngân hàng chưa được gắn với đối tượng kế toán → không xác nhận được dư nợ đầu kỳ; Kế toán trưởng gắn đối tượng trước (một lần cho mọi khế ước của bên cho vay đó).
-- **E15** Đã xác nhận hoặc lập chứng từ dư nợ đầu kỳ → không xử lý lần hai; muốn bỏ thì chọn bỏ xử lý, bị chặn nếu chứng từ số dư đầu kỳ đã ghi sổ.
-- **E16** Không kết nối được TIMORI ONE khi xem sổ theo khế ước → vẫn xem được số liệu sổ kế toán và dư nợ TIMORI ONE đã lưu lần trước, kèm thông báo lỗi.
+- **E10** Ngân hàng chưa được gắn với đối tượng kế toán → không xác nhận được dư nợ đầu kỳ; Kế toán trưởng gắn đối tượng trước (một lần cho mọi khế ước của bên cho vay đó).
+- **E11** Đã xác nhận hoặc lập chứng từ dư nợ đầu kỳ → không xử lý lần hai; muốn bỏ thì chọn bỏ xử lý, bị chặn nếu chứng từ số dư đầu kỳ đã ghi sổ.
+- **E12** Không kết nối được TIMORI ONE khi xem sổ theo khế ước → vẫn xem được số liệu sổ kế toán và dư nợ TIMORI ONE đã lưu lần trước, kèm thông báo lỗi.
 
 ## 5. Phân quyền
 
@@ -232,32 +239,41 @@ Sơ đồ thể hiện tuyến dài nhất của loại hồ sơ thông thườn
 | Kế toán trưởng (phần mềm kế toán) | Gắn ngân hàng với đối tượng kế toán; xác nhận hoặc lập chứng từ dư nợ đầu kỳ của khế ước | `ktt` |
 | Hành chính nhân sự, Quản lý hợp đồng, Quản trị hệ thống | Không xem khoản vay | `hr` · `contract_mgr` · `admin` |
 
-## 6. Thuật ngữ
 
-| Thuật ngữ | Nghĩa | Mã |
-|---|---|---|
-| Chặn | Phần mềm không cho thực hiện tiếp và hiện rõ lý do | API trả lỗi 4xx kèm lý do; không chỉ ẩn nút |
-| Hồ sơ vay | Hồ sơ ghi một thay đổi về khoản vay, phải được duyệt mới có hiệu lực | `doc_loan` |
-| Sổ khoản vay | Danh sách khoản vay và hạn mức đã duyệt | `loans` |
-| Hạn mức tín dụng | Tổng số tiền ngân hàng cho phép vay; mỗi lần nhận nợ là một khế ước thuộc hạn mức | `kind='limit'` |
-| Khế ước nhận nợ | Một lần nhận tiền vay cụ thể theo hợp đồng tín dụng hoặc hạn mức | `drawdown_no` |
-| Dư nợ đầu kỳ | Dư nợ gốc tại ngày chốt của khoản vay đã có trước khi dùng phần mềm | `opening_balance` |
-| Gốc mỗi kỳ | Số gốc trả mỗi kỳ theo lịch trả nợ của ngân hàng | `installment` |
-| Lệnh trả nợ | Chứng từ Trả nợ gốc vay hoặc Trả lãi vay lập ở Thu Chi & Vay nợ | `doc_cashbook` |
-| Nợ dài hạn đến hạn trả | Phần gốc của khoản vay dài hạn phải trả trong 12 tháng tới | `due12` |
-| Bảo lãnh chéo | Tài sản bảo đảm hoặc bảo lãnh của một công ty cho khoản vay của công ty khác trong Group | `owner_company_id` |
-| TSĐB | Tài sản bảo đảm | `collateral` |
-| TK 3411 | Tài khoản kế toán vay ngân hàng | `3411` |
-| KTTH | Kế toán phụ trách công ty | `chief_accountant` |
+## 6. Trang chức năng
 
-## 7. Chức năng liên quan
-
-| Chức năng | Liên quan thế nào |
+| Trang | Chức năng |
 |---|---|
-| Chứng từ thu chi | Chứng từ giải ngân, nhận vay cá nhân, trả gốc, trả lãi, phí khoản vay chọn khoản vay trong sổ; phần mềm chặn giải ngân vượt số tiền vay và trả gốc vượt dư nợ. Luồng duyệt các chứng từ này mô tả ở tài liệu Chứng từ thu chi |
-| Phần mềm kế toán | Lấy danh sách khế ước và dư nợ tại ngày để theo dõi từng khế ước trên TK 3411, gắn chứng từ vay với khế ước, đối chiếu dư nợ cuối tháng |
-| Kiểm tra kế toán hằng tuần | Nhận cảnh báo dư nợ khế ước lệch và dư nợ đầu kỳ chưa xử lý từ phần mềm kế toán |
-| Kế hoạch nguồn tháng | Lấy các kỳ trả gốc, lãi phải trả để lập nhu cầu tiền của tháng |
-| Thấu chi & xoá quỹ âm | Số dư tài khoản dùng để báo công ty còn thiếu tiền cho kỳ trả nợ |
-| Tạm ngừng kinh doanh | Công ty tạm ngừng: hồ sơ vay luôn qua Chủ tịch duyệt; kế hoạch trả nợ tháng hiện công ty đang tạm ngừng |
-| Việc chờ tôi duyệt | Liệt kê hồ sơ vay đang chờ từng người duyệt |
+| **Nghiệp vụ** | |
+| ├ Hồ sơ vay | Lập, sửa, gửi, duyệt, trả lại, đề nghị mở lại / hủy |
+| └ Hồ sơ vay › tab Đề nghị mở lại | Đồng ý, không đồng ý mở lại / hủy |
+| **Tổng quan** | |
+| └ Ngân hàng và tín dụng › tab Tổng quan · Lịch trả nợ · Tiền và tài khoản · Danh sách khoản vay | Xem |
+| **Sổ sách (phần mềm Kế toán)** | |
+| └ Khoản vay theo khế ước | Gắn đối tượng, xử lý dư nợ đầu kỳ, xem |
+
+## 7. Tài khoản kiểm thử
+
+Mỗi người tham gia luồng cần một tài khoản có vai trò dưới đây. Tài khoản test và mật khẩu chung: [TAI-KHOAN-TEST.md](../TAI-KHOAN-TEST.md).
+
+| Người trong luồng | Vai trò cần có | Điều kiện thêm | Tài khoản test |
+|---|---|---|---|
+| Người lập hồ sơ vay, chứng từ vay | Kế toán ngân sách – vay vốn | Được giao công ty VHS | test.ktngansach |
+| KTTH kiểm tra | KTTH – Phụ trách kế toán | Được giao công ty vay (VHS) | test.ktth |
+| Kế toán trưởng nhóm (hồ sơ khai dư nợ đầu kỳ) | Kế toán trưởng nhóm | Được giao công ty VHS | test.kttruong |
+| CFO | Giám đốc tài chính (CFO) | – | test.cfo |
+| Kiểm soát nội bộ (hạn mức, hợp đồng vay, gia hạn, tài sản bảo đảm) | Kiểm soát nội bộ | – | test.ksnb |
+| Giám đốc khối (bước cuối hồ sơ khai dư nợ đầu kỳ) | Giám đốc khối | Được giao công ty VHS | test.giamdoc |
+| Chủ tịch (bước cuối hồ sơ còn lại, mở lại / hủy, gộp tên bên cho vay) | Chủ tịch | – | test.chutich |
+| Ngân quỹ (chi lệnh trả nợ, nhận báo quá hạn) | Ngân quỹ – Thanh toán | – | test.nganquy |
+| Kế toán viên chỉ xem khoản vay | Kế toán viên | Có quyền lập Thu Chi & Vay nợ hoặc Hồ sơ vay | test.ketoan |
+| Kế toán trưởng ở phần mềm Kế toán | Quyền Kế toán trưởng ở phần mềm Kế toán | Công ty VHS | test.kttruong (hoặc test.ktth) |
+| Người không được xem | Nhân viên HCNS | – | test.hcns |
+
+**Kịch bản thử nhanh:**
+
+1. **Chuẩn bị:** VHS đã có hai khoản vay trong sổ là VAY-VHS-TEST-01 (Ngân hàng TMCP Quân Đội) và VAY-VHS-TEST-02 (VPBank). Chuẩn bị một tệp PDF bất kỳ, vì hồ sơ vay luôn phải có tệp gốc.
+2. Đăng nhập test.ktngansach → Nghiệp vụ › Hồ sơ vay → lập hồ sơ "Điều chỉnh lãi suất" cho VAY-VHS-TEST-01, ghi lãi suất mới và ngày áp dụng, đính kèm tệp → Gửi. Mong đợi: tuyến KTTH → CFO → Chủ tịch.
+3. Lần lượt test.ktth, test.cfo, test.chutich duyệt ở Nghiệp vụ › Chứng từ chờ tôi xử lý (test.chutich nhập lại mật khẩu `Test@2026` nếu được hỏi). Mong đợi: Đã duyệt; Tổng quan › Ngân hàng và tín dụng › tab Danh sách khoản vay hiện lãi suất mới.
+4. test.ktngansach lập hồ sơ "Tài sản bảo đảm / bảo lãnh" cho VAY-VHS-TEST-02, đính kèm tệp → Gửi. test.ktth, test.cfo duyệt; test.ksnb thử Trả lại không lý do → bị chặn, rồi Trả lại có lý do. Mong đợi: hồ sơ về Nháp, test.ktngansach sửa và gửi lại được.
+5. test.ktngansach lập hồ sơ "Đối chiếu dư nợ" tháng 11/2026 cho VAY-VHS-TEST-02, ghi dư nợ ngân hàng khác số trên sổ → test.ktth, test.cfo thấy chênh lệch ngay khi duyệt → test.chutich duyệt. Mong đợi: khoản vay hiện cảnh báo "Lệch đối chiếu". test.hcns không thấy mục Hồ sơ vay và Ngân hàng và tín dụng.
