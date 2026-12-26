@@ -47,7 +47,7 @@ Mục 3, 4, 5 mỗi mục có thể có phần **Đề xuất** ở cuối mục
 
 | Thành phần | Quy ước | Ví dụ |
 |---|---|---|
-| Thư mục gốc | `docs/business/` | |
+| Thư mục gốc | `business/` (ở root repo) | |
 | Thư mục nhóm | `NN-kebab-case` tiếng Anh, `NN` là số thứ tự 2 chữ số | `05-tasks-leave` |
 | `CODE` | Viết hoa, không dấu, trùng tên module trong code | `PAYREQ` ↔ `payreq.py` |
 | File tài liệu | `CODE-kebab-case-tieng-anh.md` | `PAYREQ-advance-payment-request.md` |

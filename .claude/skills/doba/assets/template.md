@@ -12,7 +12,6 @@
 @startuml CODE
 skinparam defaultFontName Arial
 skinparam swimlaneTitleFontStyle bold
-skinparam swimlaneWidth 320
 
 |Người lập|
 start

@@ -19,7 +19,6 @@ Vẽ bằng PlantUML activity diagram (chuẩn UML). Mã nguồn đặt trong fi
 @startuml CODE
 skinparam defaultFontName Arial
 skinparam swimlaneTitleFontStyle bold
-skinparam swimlaneWidth 320
 ...
 @enduml
 ```
@@ -84,7 +83,7 @@ Tuyến duyệt khác nhau theo điều kiện (số tiền, công ty...): mỗi
 
 ## Lỗi hay gặp
 
-- Đường nối nằm sát vạch chia làn: làn hẹp hơn nội dung. Tăng `swimlaneWidth` (320 → 360...) tới khi đường nối cách vạch rõ ràng.
+- Đường nối nằm sát vạch chia làn: độ rộng làn tự co theo nội dung, `swimlaneWidth` và `<style> swimlane { width } </style>` không có tác dụng (PlantUML 1.2026). Sửa bằng bố cục: đặt điểm rẽ và bước quay lại vào làn của người ra quyết định, đổi nhánh `then`/`else` cho đường vòng đi phía trong, thêm làn TIMORI ONE cho bước kiểm tra, hoặc rút ngắn nhãn nhánh.
 - Quên chuyển làn: bước nằm nhầm làn người trước. Ghi `|Làn|` ngay trước bước khi đổi người.
 - `if` không có `else` hiện nhánh trống không nhãn: thêm `else (Không)`.
 - Dấu `;` cuối mỗi bước là bắt buộc. Trong nhãn không dùng `;`.
